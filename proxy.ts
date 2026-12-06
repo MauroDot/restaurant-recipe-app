@@ -11,6 +11,12 @@ export function proxy(request: NextRequest) {
     return NextResponse.next();
   }
   const p = request.nextUrl.pathname;
+  if (process.env.RENDER === "true" &&
+      process.env.RENDER_SERVICE_ID === "srv-dcapm1nlk1mc73b51400" &&
+      process.env.RECIPE_PILOT_GATE === "1" &&
+      process.env.RECIPE_PAID_ENABLED === "1" &&
+      request.method === "POST" &&
+      (p === "/api/invoices/parse" || p === "/api/recipes/generate")) return NextResponse.next();
   if (process.env.RECIPE_MIGRATION_OWNER_EMAIL && (
     ((p === "/migration-check" || p.startsWith("/_next/static/")) &&
       (request.method === "GET" || request.method === "HEAD")) ||

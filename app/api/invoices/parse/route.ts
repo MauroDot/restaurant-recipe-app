@@ -1,3 +1,4 @@
+import { INVOICE_BODY_MAX, paidBodyFailure, readPaidBody } from "@/lib/boundedPaidBody";
 import { paidRequestBlock } from "@/lib/paidQuota";
 import Anthropic from "@anthropic-ai/sdk";
 import { parseInvoiceWithClaudeVision } from "@/lib/invoiceOcr";
@@ -53,7 +54,9 @@ export async function POST(req: Request) {
     return unauthorized();
   }
 
-  const body = await req.json().catch(() => null);
+  let body: unknown;
+  try { body = JSON.parse(await readPaidBody(req, INVOICE_BODY_MAX)); }
+  catch (err) { return paidBodyFailure(err); }
   const parsed = ParseInvoiceRequestSchema.safeParse(body);
   if (!parsed.success) return badRequest("Invalid request.");
 

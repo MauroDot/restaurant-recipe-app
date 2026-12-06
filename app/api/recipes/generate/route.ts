@@ -1,3 +1,4 @@
+import { RECIPE_BODY_MAX, paidBodyFailure, readPaidBody } from "@/lib/boundedPaidBody";
 import { paidRequestBlock } from "@/lib/paidQuota";
 import Anthropic from "@anthropic-ai/sdk";
 import { generateRecipesStream } from "@/lib/claude";
@@ -42,7 +43,9 @@ export async function POST(req: Request) {
     return unauthorized();
   }
 
-  const body = await req.json().catch(() => null);
+  let body: unknown;
+  try { body = JSON.parse(await readPaidBody(req, RECIPE_BODY_MAX)); }
+  catch (err) { return paidBodyFailure(err); }
   const parsed = GenerateRecipeParamsSchema.safeParse(body);
   if (!parsed.success) {
     return new Response(
