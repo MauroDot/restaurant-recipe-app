@@ -4,7 +4,7 @@ import Anthropic from "@anthropic-ai/sdk";
 import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
 import { RecipesResponseSchema } from "@/lib/recipeSchema";
 
-const client = new Anthropic({ apiKey: process.env.CLAUDE_API_KEY });
+const client = new Anthropic({ apiKey: process.env.CLAUDE_API_KEY, maxRetries: 0 });
 
 export type GenerateRecipesInput = {
   availableIngredients: { name: string; unit: string }[];
@@ -74,7 +74,7 @@ ${ingredientList}`;
 
   return client.messages.stream({
     model: "claude-opus-5",
-    max_tokens: 32000,
+    max_tokens: 8192,
     thinking: { type: "adaptive" },
     output_config: { format: zodOutputFormat(RecipesResponseSchema) },
     system,

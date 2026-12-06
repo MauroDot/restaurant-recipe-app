@@ -1,3 +1,4 @@
+import { paidRequestBlock } from "@/lib/paidQuota";
 import Anthropic from "@anthropic-ai/sdk";
 import { generateRecipesStream } from "@/lib/claude";
 import { GenerateRecipeParamsSchema } from "@/lib/recipeSchema";
@@ -34,8 +35,9 @@ export async function POST(req: Request) {
   if (!idToken) {
     return unauthorized();
   }
+  let uid: string;
   try {
-    await verifyFirebaseIdToken(idToken);
+    ({uid} = await verifyFirebaseIdToken(idToken));
   } catch {
     return unauthorized();
   }
@@ -48,6 +50,9 @@ export async function POST(req: Request) {
       { status: 400, headers: { "Content-Type": "application/json" } }
     );
   }
+
+  const quotaBlock = await paidRequestBlock(uid);
+  if (quotaBlock) return quotaBlock;
 
   const encoder = new TextEncoder();
   const stream = new ReadableStream<Uint8Array>({

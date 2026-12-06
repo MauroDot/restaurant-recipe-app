@@ -85,8 +85,8 @@ export const GenerateRecipeParamsSchema = z.object({
    *  cost constraint, not something the model chooses (chunk 6.1). */
   servings: z.number().int().positive().max(100),
   availableIngredients: z
-    .array(z.object({ name: z.string(), unit: z.string() }))
-    .min(1),
+    .array(z.object({ name: z.string().max(120), unit: z.string().max(32) }))
+    .min(1).max(750),
   /**
    * Names the chef specifically typed into the "custom ingredients" field
    * (chunk 10) — a SUBSET of availableIngredients, not a separate pool.
@@ -96,6 +96,6 @@ export const GenerateRecipeParamsSchema = z.object({
    * a context (high budget, fine dining) where it plainly fits — see
    * src/lib/claude.ts's prompt for how this list is used.
    */
-  customIngredientNames: z.array(z.string()).optional(),
+  customIngredientNames: z.array(z.string().max(120)).max(30).optional(),
 });
 export type GenerateRecipeParams = z.infer<typeof GenerateRecipeParamsSchema>;

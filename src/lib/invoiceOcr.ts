@@ -4,7 +4,7 @@ import Anthropic from "@anthropic-ai/sdk";
 import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
 import { InvoiceParseResultSchema, type InvoiceMimeType } from "@/lib/invoiceSchema";
 
-const client = new Anthropic({ apiKey: process.env.CLAUDE_API_KEY });
+const client = new Anthropic({ apiKey: process.env.CLAUDE_API_KEY, maxRetries: 0 });
 
 const SYSTEM_PROMPT = `You are an expert at reading restaurant supplier invoices \
 (from suppliers like Sysco, US Foods, local produce/butcher/dairy vendors). \
@@ -56,7 +56,7 @@ export async function parseInvoiceWithClaudeVision(
 
   const message = await client.messages.create({
     model: "claude-opus-5",
-    max_tokens: 16000,
+    max_tokens: 4096,
     thinking: { type: "adaptive" },
     output_config: { format: zodOutputFormat(InvoiceParseResultSchema) },
     system: SYSTEM_PROMPT,

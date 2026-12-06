@@ -1,3 +1,4 @@
+import { paidRequestBlock } from "@/lib/paidQuota";
 import Anthropic from "@anthropic-ai/sdk";
 import { parseInvoiceWithClaudeVision } from "@/lib/invoiceOcr";
 import {
@@ -45,8 +46,9 @@ export async function POST(req: Request) {
     ? authHeader.slice("Bearer ".length)
     : null;
   if (!idToken) return unauthorized();
+  let uid: string;
   try {
-    await verifyFirebaseIdToken(idToken);
+    ({uid} = await verifyFirebaseIdToken(idToken));
   } catch {
     return unauthorized();
   }
@@ -58,6 +60,9 @@ export async function POST(req: Request) {
   const payloadIssue = invoicePayloadIssue(parsed.data.base64Data);
   if (payloadIssue === "too-large") return badRequest("File too large. Maximum size is 3 MiB.");
   if (payloadIssue === "invalid") return badRequest("Invalid invoice encoding.");
+
+  const quotaBlock = await paidRequestBlock(uid);
+  if (quotaBlock) return quotaBlock;
 
   try {
     const rawText = await parseInvoiceWithClaudeVision(parsed.data);
