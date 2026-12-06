@@ -46,7 +46,7 @@ export default function InvoiceUpload({
       return;
     }
     if (file.size > MAX_INVOICE_FILE_BYTES) {
-      onError("File is too large — 10MB max.");
+      onError("File is too large — 3 MiB max.");
       return;
     }
     if (!currentUser) {
@@ -104,12 +104,11 @@ export default function InvoiceUpload({
       }}
       onDragLeave={() => setDragActive(false)}
       onDrop={handleDrop}
-      onClick={() => !uploading && inputRef.current?.click()}
-      className={`flex cursor-pointer flex-col items-center justify-center gap-2 rounded border-2 border-dashed p-10 text-center transition-colors ${
+      className={`flex cursor-pointer flex-col items-center justify-center gap-2 rounded border-2 border-dashed p-4 text-center sm:p-10 transition-colors ${
         dragActive
           ? "border-foreground bg-black/[.02] dark:bg-white/[.04]"
           : "border-black/[.15] dark:border-white/[.2]"
-      } ${uploading ? "pointer-events-none opacity-60" : ""}`}
+      } ${uploading ? "opacity-60" : ""}`}
     >
       <input
         ref={inputRef}
@@ -122,12 +121,18 @@ export default function InvoiceUpload({
           e.target.value = "";
         }}
       />
-      <p className="text-sm font-medium text-black dark:text-zinc-50">
-        {uploading
-          ? "Uploading and reading invoice…"
-          : "Drag or click to upload an invoice (PDF/JPG/PNG)"}
+      <button
+        type="button"
+        disabled={uploading}
+        onClick={() => inputRef.current?.click()}
+        className="min-h-11 rounded-full border border-current px-4 py-2 text-sm font-medium text-black dark:text-zinc-50"
+      >
+        {uploading ? "Uploading and reading invoice…" : "Choose invoice file"}
+      </button>
+      <p className="text-xs text-zinc-600 dark:text-zinc-400">
+        PDF, JPG or PNG. You can also drop a file here on desktop.
       </p>
-      <p className="text-xs text-zinc-600 dark:text-zinc-400">10MB max</p>
+      <p className="text-xs text-zinc-600 dark:text-zinc-400">3 MiB max</p>
     </div>
   );
 }

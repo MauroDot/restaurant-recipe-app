@@ -1,3 +1,5 @@
+import { quantityInCatalogUnit } from "./costUnitNormalization.js";
+
 /**
  * Deliberate, small, documented duplicate of src/lib/pricing.ts's
  * calculateRecipeCost/recommendMenuPrice, for improveRecipe.ts.
@@ -29,6 +31,7 @@ export type RecipeCostBreakdown = {
   totalCost: number;
   costPerPortion: number;
   missingIngredients: string[];
+  unpricedIngredients: string[];
 };
 
 export type MenuPrices = {
@@ -63,6 +66,8 @@ export function calculateRecipeCost(
   servings: number
 ): RecipeCostBreakdown {
   const missingIngredients: string[] = [];
+  const unpricedIngredients: string[] = [];
+  if (!Number.isInteger(servings) || servings <= 0) throw new Error("Invalid serving count.");
   let totalCost = 0;
 
   for (const ri of recipeIngredients) {
@@ -72,10 +77,21 @@ export function calculateRecipeCost(
       missingIngredients.push(ri.ingredientName);
       continue;
     }
-    totalCost += calculateIngredientCost(ingredient, ri.quantity);
+    const quantity = quantityInCatalogUnit(ri.quantity, ri.unit, ingredient.unit);
+    if (quantity === null || !Number.isFinite(ingredient.currentCost) || ingredient.currentCost < 0 ||
+        !Number.isFinite(ingredient.trimLoss) || ingredient.trimLoss < 0 || ingredient.trimLoss >= 1) {
+      unpricedIngredients.push(ri.ingredientName);
+      continue;
+    }
+    const lineCost = calculateIngredientCost(ingredient, quantity);
+    if (!Number.isFinite(lineCost) || !Number.isFinite(totalCost + lineCost)) {
+      unpricedIngredients.push(ri.ingredientName);
+      continue;
+    }
+    totalCost += lineCost;
   }
 
-  return { totalCost, costPerPortion: totalCost / servings, missingIngredients };
+  return { totalCost, costPerPortion: totalCost / servings, missingIngredients, unpricedIngredients };
 }
 
 export function recommendMenuPrice(costPerPortion: number): MenuPrices {

@@ -36,7 +36,7 @@ type SaveState = "idle" | "saving" | "saved" | "error";
 type RecipeWithCost = {
   recipe: GeneratedRecipe;
   breakdown: RecipeCostBreakdown;
-  menuPrices: MenuPrices;
+  menuPrices: MenuPrices | null;
   /** Portion count this recipe was generated for — captured at generation
    *  time, not read live from the form, so a later edit to the Servings
    *  field can't silently mismatch already-computed costs (chunk 6.1). */
@@ -205,7 +205,8 @@ export default function GenerateRecipeForm() {
           recipe,
           breakdown,
           servings: requestedServings,
-          menuPrices: recommendMenuPrice(breakdown.costPerPortion),
+          menuPrices: breakdown.missingIngredients.length || breakdown.unpricedIngredients.length
+            ? null : recommendMenuPrice(breakdown.costPerPortion),
         };
       });
 
@@ -222,6 +223,7 @@ export default function GenerateRecipeForm() {
     if (!currentUser || !profile || !results) return;
     const { recipe, breakdown, menuPrices, servings: recipeServings } =
       results[index];
+    if (!menuPrices) return;
 
     setSaveStates((s) => ({ ...s, [index]: "saving" }));
     setSaveErrors((s) => ({ ...s, [index]: "" }));
@@ -271,10 +273,11 @@ export default function GenerateRecipeForm() {
         className="flex flex-col gap-4 rounded border border-black/[.08] bg-white p-6 dark:border-white/[.145] dark:bg-black sm:flex-row sm:flex-wrap sm:items-end"
       >
         <div className="flex flex-col gap-1">
-          <label className="text-sm font-medium text-zinc-700 dark:text-zinc-300">
+          <label htmlFor="recipe-cuisine" className="text-sm font-medium text-zinc-700 dark:text-zinc-300">
             Cuisine
           </label>
           <select
+            id="recipe-cuisine"
             value={cuisine}
             onChange={(e) => setCuisine(e.target.value as Cuisine)}
             className="rounded border border-black/[.08] bg-transparent px-3 py-2 text-black dark:border-white/[.145] dark:bg-black dark:text-zinc-50"
@@ -288,10 +291,11 @@ export default function GenerateRecipeForm() {
         </div>
 
         <div className="flex flex-col gap-1">
-          <label className="text-sm font-medium text-zinc-700 dark:text-zinc-300">
+          <label htmlFor="recipe-dish-type" className="text-sm font-medium text-zinc-700 dark:text-zinc-300">
             Dish type
           </label>
           <select
+            id="recipe-dish-type"
             value={dishType}
             onChange={(e) => setDishType(e.target.value as DishType)}
             className="rounded border border-black/[.08] bg-transparent px-3 py-2 text-black dark:border-white/[.145] dark:bg-black dark:text-zinc-50"
@@ -305,10 +309,11 @@ export default function GenerateRecipeForm() {
         </div>
 
         <div className="flex flex-col gap-1">
-          <label className="text-sm font-medium text-zinc-700 dark:text-zinc-300">
+          <label htmlFor="recipe-style" className="text-sm font-medium text-zinc-700 dark:text-zinc-300">
             Style
           </label>
           <select
+            id="recipe-style"
             value={style}
             onChange={(e) => setStyle(e.target.value as Style)}
             className="rounded border border-black/[.08] bg-transparent px-3 py-2 text-black dark:border-white/[.145] dark:bg-black dark:text-zinc-50"
@@ -322,10 +327,11 @@ export default function GenerateRecipeForm() {
         </div>
 
         <div className="flex flex-col gap-1">
-          <label className="text-sm font-medium text-zinc-700 dark:text-zinc-300">
+          <label htmlFor="recipe-target-food-cost-portion" className="text-sm font-medium text-zinc-700 dark:text-zinc-300">
             Target food cost ($/portion)
           </label>
           <input
+            id="recipe-target-food-cost-portion"
             type="number"
             min="0.01"
             step="0.01"
@@ -337,10 +343,11 @@ export default function GenerateRecipeForm() {
         </div>
 
         <div className="flex flex-col gap-1">
-          <label className="text-sm font-medium text-zinc-700 dark:text-zinc-300">
+          <label htmlFor="recipe-servings" className="text-sm font-medium text-zinc-700 dark:text-zinc-300">
             Servings
           </label>
           <input
+            id="recipe-servings"
             type="number"
             min="1"
             max="100"
@@ -353,10 +360,11 @@ export default function GenerateRecipeForm() {
         </div>
 
         <div className="flex w-full flex-col gap-1">
-          <label className="text-sm font-medium text-zinc-700 dark:text-zinc-300">
+          <label htmlFor="recipe-or-specify-custom-ingredients-comma-separated-optional" className="text-sm font-medium text-zinc-700 dark:text-zinc-300">
             Or specify custom ingredients (comma-separated, optional)
           </label>
           <input
+            id="recipe-or-specify-custom-ingredients-comma-separated-optional"
             type="text"
             placeholder='e.g. "Wagyu beef, Truffle oil, Saffron"'
             value={customIngredients}
@@ -429,6 +437,12 @@ export default function GenerateRecipeForm() {
                       {breakdown.missingIngredients.join(", ")}
                     </p>
                   )}
+                  {breakdown.unpricedIngredients.length > 0 && (
+                    <p className="mt-2 text-xs text-red-600 dark:text-red-400">
+                      Could not price these ingredients with the supplied quantity, unit, or catalog cost:{" "}
+                      {breakdown.unpricedIngredients.join(", ")}
+                    </p>
+                  )}
                 </div>
 
                 <div>
@@ -442,27 +456,33 @@ export default function GenerateRecipeForm() {
                   </ol>
                 </div>
 
-                <div className="border-t border-black/[.08] pt-3 text-sm dark:border-white/[.145]">
-                  <p className="font-medium text-black dark:text-zinc-50">
-                    Cost per portion: ${breakdown.costPerPortion.toFixed(2)} ·
-                    Total (serves {recipeServings}): $
-                    {breakdown.totalCost.toFixed(2)}
+                {menuPrices ? (
+                  <div className="border-t border-black/[.08] pt-3 text-sm dark:border-white/[.145]">
+                    <p className="font-medium text-black dark:text-zinc-50">
+                      Cost per portion: ${breakdown.costPerPortion.toFixed(2)} ·
+                      Total (serves {recipeServings}): $
+                      {breakdown.totalCost.toFixed(2)}
+                    </p>
+                    <p className="text-zinc-600 dark:text-zinc-400">
+                      Menu price @ 28%: ${menuPrices.price28.toFixed(2)}
+                    </p>
+                    <p className="text-zinc-600 dark:text-zinc-400">
+                      Menu price @ 32%: ${menuPrices.price32.toFixed(2)}
+                    </p>
+                    <p className="text-zinc-600 dark:text-zinc-400">
+                      Menu price @ 35%: ${menuPrices.price35.toFixed(2)}
+                    </p>
+                  </div>
+                ) : (
+                  <p role="status" className="border-t border-black/[.08] pt-3 text-sm dark:border-white/[.145]">
+                    Cost incomplete. Totals, menu prices and saving are unavailable until all ingredients can be priced.
                   </p>
-                  <p className="text-zinc-600 dark:text-zinc-400">
-                    Menu price @ 28%: ${menuPrices.price28.toFixed(2)}
-                  </p>
-                  <p className="text-zinc-600 dark:text-zinc-400">
-                    Menu price @ 32%: ${menuPrices.price32.toFixed(2)}
-                  </p>
-                  <p className="text-zinc-600 dark:text-zinc-400">
-                    Menu price @ 35%: ${menuPrices.price35.toFixed(2)}
-                  </p>
-                </div>
+                )}
 
                 <button
                   onClick={() => handleSave(index)}
                   disabled={
-                    hasMissing || saveState === "saving" || saveState === "saved"
+                    !menuPrices || saveState === "saving" || saveState === "saved"
                   }
                   className="mt-1 h-10 rounded-full border border-black/[.08] px-4 text-sm font-medium transition-colors hover:bg-black/[.04] disabled:opacity-50 dark:border-white/[.145] dark:hover:bg-[#1a1a1a]"
                 >

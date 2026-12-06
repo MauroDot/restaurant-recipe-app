@@ -1,6 +1,6 @@
 import { verifyFirebaseIdToken } from "@/lib/verifyIdToken";
 import { getDocument, runQuery } from "@/lib/firestoreRest";
-import { computePriceTrend } from "@/lib/costAnalysis";
+import { comparableUnitCost, computePriceTrend } from "@/lib/costAnalysis";
 import type { IngredientIntelligenceCache } from "@/lib/types";
 
 function unauthorized(): Response {
@@ -82,10 +82,14 @@ export async function GET(req: Request) {
     comparisons: [],
   };
 
-  const costHistoryEntries = costHistoryRows.map((row) => ({
-    costPerUnit: Number(row.data.costPerUnit),
-    date: new Date(row.data.date as string),
-  }));
+  const targetUnit = typeof ingredientDoc.unit === "string" ? ingredientDoc.unit : "";
+  const costHistoryEntries = costHistoryRows.flatMap(({ data }) => {
+    if (typeof data.costPerUnit !== "number" || typeof data.unit !== "string" ||
+        typeof data.date !== "string") return [];
+    const costPerUnit = comparableUnitCost(data.costPerUnit, data.unit, targetUnit);
+    const date = new Date(data.date);
+    return costPerUnit === null || !Number.isFinite(date.getTime()) ? [] : [{ costPerUnit, date }];
+  });
   const priceTrend = computePriceTrend(costHistoryEntries, new Date());
 
   return Response.json({

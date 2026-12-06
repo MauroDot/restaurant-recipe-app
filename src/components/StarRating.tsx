@@ -26,7 +26,7 @@ export default function StarRating({
       <span className="text-sm font-medium text-zinc-700 dark:text-zinc-300">
         {label}
       </span>
-      <div className="flex items-center gap-2 text-sm text-zinc-600 dark:text-zinc-400">
+      <div className="flex flex-wrap items-center gap-2 text-sm text-zinc-600 dark:text-zinc-400">
         {lowLabel && <span className="text-xs">{lowLabel}</span>}
         <div role="radiogroup" aria-label={label} className="flex gap-1">
           {[1, 2, 3, 4, 5].map((n) => (

@@ -1,3 +1,5 @@
+import { quantityInCatalogUnit } from "./costUnitNormalization";
+
 import type { Ingredient } from "@/lib/types";
 
 /**
@@ -43,6 +45,7 @@ export type RecipeCostBreakdown = {
   lineItems: RecipeCostLineItem[];
   /** Ingredient names the recipe referenced that weren't found in the catalog map. */
   missingIngredients: string[];
+  unpricedIngredients: string[];
 };
 
 /**
@@ -60,6 +63,8 @@ export function calculateRecipeCost(
 ): RecipeCostBreakdown {
   const lineItems: RecipeCostLineItem[] = [];
   const missingIngredients: string[] = [];
+  const unpricedIngredients: string[] = [];
+  if (!Number.isInteger(servings) || servings <= 0) throw new Error("Invalid serving count.");
   let totalCost = 0;
 
   for (const ri of recipeIngredients) {
@@ -69,7 +74,17 @@ export function calculateRecipeCost(
       missingIngredients.push(ri.ingredientName);
       continue;
     }
-    const lineCost = calculateIngredientCost(ingredient, ri.quantity);
+    const quantity = quantityInCatalogUnit(ri.quantity, ri.unit, ingredient.unit);
+    if (quantity === null || !Number.isFinite(ingredient.currentCost) || ingredient.currentCost < 0 ||
+        !Number.isFinite(ingredient.trimLoss) || ingredient.trimLoss < 0 || ingredient.trimLoss >= 1) {
+      unpricedIngredients.push(ri.ingredientName);
+      continue;
+    }
+    const lineCost = calculateIngredientCost(ingredient, quantity);
+    if (!Number.isFinite(lineCost) || !Number.isFinite(totalCost + lineCost)) {
+      unpricedIngredients.push(ri.ingredientName);
+      continue;
+    }
     totalCost += lineCost;
     lineItems.push({
       ingredientName: ri.ingredientName,
@@ -79,7 +94,7 @@ export function calculateRecipeCost(
     });
   }
 
-  return { totalCost, costPerPortion: totalCost / servings, lineItems, missingIngredients };
+  return { totalCost, costPerPortion: totalCost / servings, lineItems, missingIngredients, unpricedIngredients };
 }
 
 export type MenuPrices = {

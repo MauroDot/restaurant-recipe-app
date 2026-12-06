@@ -17,29 +17,39 @@ export default function SupplierComparison({
           No active inventory yet.
         </p>
       ) : (
-        <table className="w-full text-left text-sm">
-          <thead>
-            <tr className="border-b border-black/[.08] text-zinc-600 dark:border-white/[.145] dark:text-zinc-400">
-              <th className="py-2 pr-4">Supplier</th>
-              <th className="py-2 pr-4">Items</th>
-              <th className="py-2 pr-4">Avg cost/item</th>
+        <table role="table" className="rr-card-table w-full text-left text-sm">
+          <thead role="rowgroup">
+            <tr role="row" className="border-b border-black/[.08] text-zinc-600 dark:border-white/[.145] dark:text-zinc-400">
+              <th role="columnheader" scope="col" className="py-2 pr-4">Supplier</th>
+              <th role="columnheader" scope="col" className="py-2 pr-4">Items</th>
+              <th role="columnheader" scope="col" className="py-2 pr-4">Avg cost/item</th>
             </tr>
           </thead>
-          <tbody>
+          <tbody role="rowgroup">
             {suppliers
               .slice()
               .sort((a, b) => b.avgCostPerItem - a.avgCostPerItem)
               .map((s) => (
                 <tr
+                  role="row"
                   key={s.supplier}
                   className="border-b border-black/[.04] dark:border-white/[.08]"
                 >
-                  <td className="py-2 pr-4 text-black dark:text-zinc-50">
+                  <td role="cell" className="py-2 pr-4 text-black dark:text-zinc-50">
+                    <span className="rr-cell-label" aria-hidden="true">Supplier</span>
+                    <div className="rr-cell-value">
                     {s.supplier}
+                    </div>
                   </td>
-                  <td className="py-2 pr-4">{s.itemCount}</td>
-                  <td className="py-2 pr-4">
+                  <td role="cell" className="py-2 pr-4">
+                    <span className="rr-cell-label" aria-hidden="true">Items</span>
+                    <div className="rr-cell-value">{s.itemCount}</div>
+                  </td>
+                  <td role="cell" className="py-2 pr-4">
+                    <span className="rr-cell-label" aria-hidden="true">Avg. cost/item</span>
+                    <div className="rr-cell-value">
                     ${s.avgCostPerItem.toFixed(2)}
+                    </div>
                   </td>
                 </tr>
               ))}

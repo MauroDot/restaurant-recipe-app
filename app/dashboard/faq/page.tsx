@@ -33,14 +33,14 @@ export default function DashboardFaqPage() {
   }
 
   return (
-    <div className="flex flex-1 flex-col bg-zinc-50 dark:bg-black">
-      <header className="flex items-center justify-between border-b border-black/[.08] bg-white px-6 py-4 dark:border-white/[.145] dark:bg-black">
+    <div className="rr-dashboard flex min-w-0 flex-1 flex-col bg-zinc-50 dark:bg-black">
+      <header className="flex items-center justify-between gap-3 border-b border-black/[.08] bg-white px-3 py-3 sm:px-6 sm:py-4 dark:border-white/[.145] dark:bg-black">
         <h1 className="text-lg font-semibold text-black dark:text-zinc-50">FAQ</h1>
         <Link href="/dashboard" className="text-sm font-medium underline">
           Back to dashboard
         </Link>
       </header>
-      <main className="flex-1 px-6 py-8">
+      <main className="min-w-0 flex-1 px-3 py-4 sm:px-6 sm:py-8">
         <div className="mx-auto max-w-2xl">
           <FaqAccordion />
         </div>

@@ -38,8 +38,14 @@ export const ALLOWED_INVOICE_MIME_TYPES = [
 ] as const;
 export type InvoiceMimeType = (typeof ALLOWED_INVOICE_MIME_TYPES)[number];
 
-/** 10MB, matching the original (pre-base64) file size limit. */
-export const MAX_INVOICE_FILE_BYTES = 10 * 1024 * 1024;
+/** 3 MiB becomes 4 MiB base64, leaving room for JSON under the default Vercel limit. */
+export const MAX_INVOICE_FILE_BYTES = 3 * 1024 * 1024;
+
+export function invoicePayloadIssue(encoded: string): "too-large" | "invalid" | null {
+  if (encoded.length > 4 * Math.ceil(MAX_INVOICE_FILE_BYTES / 3)) return "too-large";
+  if (encoded.length % 4 !== 0 || !/^[A-Za-z0-9+/]+={0,2}$/.test(encoded)) return "invalid";
+  return null;
+}
 
 /** Shared by the client fetch call and the route handler's input validation. */
 export const ParseInvoiceRequestSchema = z.object({

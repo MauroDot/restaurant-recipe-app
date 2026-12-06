@@ -3,6 +3,7 @@ import { getFirestore, FieldValue } from "firebase-admin/firestore";
 import Anthropic from "@anthropic-ai/sdk";
 import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
 import { z } from "zod";
+import { checkPaidEnrollment, claimRecipeRevision } from "./paidQuota";
 import {
   buildIngredientMap,
   calculateRecipeCost,
@@ -41,18 +42,19 @@ const ImprovedRecipeSchema = z.object({
  * doc, never trusted from the client. See chunk 7 plan, correction #4.
  */
 export const improveRecipe = onCall(
-  { region: "us-central1", secrets: ["CLAUDE_API_KEY"], timeoutSeconds: 300 },
+  { region: "us-central1", secrets: ["RECIPE_RELEASE_CLAUDE_KEY"], timeoutSeconds: 300 },
   async (request) => {
     if (!request.auth) {
       throw new HttpsError("unauthenticated", "Sign in required.");
     }
     const recipeId = request.data?.recipeId;
-    if (typeof recipeId !== "string" || !recipeId) {
+    if (typeof recipeId !== "string" || !/^[A-Za-z0-9_-]{1,128}$/.test(recipeId)) {
       throw new HttpsError("invalid-argument", "recipeId is required.");
     }
 
     const db = getFirestore();
     const uid = request.auth.uid;
+    const quota = checkPaidEnrollment(uid);
 
     const userSnap = await db.doc(`users/${uid}`).get();
     const restaurantId = userSnap.data()?.restaurantId;
@@ -79,7 +81,7 @@ export const improveRecipe = onCall(
       );
     }
 
-    const feedbackSnap = await recipeRef.collection("feedback").get();
+    const feedbackSnap = await recipeRef.collection("feedback").orderBy("createdAt", "desc").limit(30).get();
     if (feedbackSnap.empty) {
       throw new HttpsError("failed-precondition", "No feedback yet to improve this recipe from.");
     }
@@ -108,7 +110,7 @@ export const improveRecipe = onCall(
       if (typeof f.executionTime === "number") { execSum += f.executionTime; execN++; }
       if (typeof f.costAccuracy === "number") { costSum += f.costAccuracy; costN++; }
       if (typeof f.voiceNote === "string" && f.voiceNote.trim()) {
-        voiceNotes.push(f.voiceNote.trim());
+        voiceNotes.push(f.voiceNote.trim().slice(0, 800));
       }
     }
     const topIssues = [...issueCounts.entries()]
@@ -132,10 +134,15 @@ export const improveRecipe = onCall(
       .map((step, i) => `${i + 1}. ${step}`)
       .join("\n");
 
-    const client = new Anthropic({ apiKey: process.env.CLAUDE_API_KEY });
+    await claimRecipeRevision(uid, quota);
+    const client = new Anthropic({
+      apiKey: process.env.RECIPE_RELEASE_CLAUDE_KEY,
+      maxRetries: 0,
+      defaultHeaders: {"anthropic-workspace-id":process.env.RECIPE_RELEASE_WORKSPACE_ID},
+    });
     const response = await client.messages.parse({
       model: "claude-opus-5",
-      max_tokens: 16000,
+      max_tokens: 8192,
       thinking: { type: "adaptive" },
       output_config: { format: zodOutputFormat(ImprovedRecipeSchema) },
       system:
@@ -180,6 +187,12 @@ Improve this recipe to directly address the feedback above while keeping its ess
     });
     const ingredientMap = buildIngredientMap(catalog);
     const breakdown = calculateRecipeCost(improved.ingredients, ingredientMap, recipe.servings);
+    if (breakdown.missingIngredients.length || breakdown.unpricedIngredients.length) {
+      throw new HttpsError(
+        "failed-precondition",
+        "The revision could not be fully priced from the catalog. Your original recipe was not changed."
+      );
+    }
     const menuPrices = recommendMenuPrice(breakdown.costPerPortion);
 
     const newRef = db.collection("recipes").doc();

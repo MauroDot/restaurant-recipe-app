@@ -1,3 +1,4 @@
+import { quantityInCatalogUnit } from "./costUnitNormalization";
 import type { InventoryItem, WasteLogEntry } from "@/lib/types";
 
 /** Days between now and an expiry date (negative if already past). */
@@ -20,9 +21,20 @@ export function detectTrend(
   return "stable";
 }
 
+/** Convert a purchase price to the chart's unit without assuming an unrecorded pack size. */
+export function comparableUnitCost(price: number, unit: string | undefined, target: string): number | null {
+  if (typeof price !== "number" || !Number.isFinite(price) || price < 0 || !unit) return null;
+  const factor = quantityInCatalogUnit(1, unit, target);
+  if (factor === null) return null;
+  const cost = price / factor;
+  return Number.isFinite(cost) ? cost : null;
+}
+
 export type PriceTrend = {
   avg30d: number;
   avg90d: number;
+  count30d: number;
+  count90d: number;
   /** Percent change of avg30d relative to avg90d. */
   change: number;
   direction: "up" | "down" | "stable";
@@ -53,13 +65,13 @@ export function computePriceTrend(
 
   const avg30d = avg(within30);
   const avg90d = avg(within90);
-  const change = avg90d > 0 ? ((avg30d - avg90d) / avg90d) * 100 : 0;
+  const change = avg90d > 0 && within30.length ? ((avg30d - avg90d) / avg90d) * 100 : 0;
 
   let direction: PriceTrend["direction"] = "stable";
   if (change > 2) direction = "up";
   else if (change < -2) direction = "down";
 
-  return { avg30d, avg90d, change, direction };
+  return { avg30d, avg90d, count30d: within30.length, count90d: within90.length, change, direction };
 }
 
 /** Active inventory items expiring within `days` (and not already past). */
@@ -77,7 +89,7 @@ export function expiringItems(
 export type CostDriver = {
   ingredientId: string;
   name: string;
-  quantity: number;
+  quantity: number | null;
   unit: string;
   totalCost: number;
   pctOfTotal: number;
@@ -100,7 +112,7 @@ export function summarizeInventory(inventory: InventoryItem[]): {
     {
       ingredientId: string;
       name: string;
-      quantity: number;
+      quantity: number | null;
       unit: string;
       totalCost: number;
     }
@@ -109,7 +121,8 @@ export function summarizeInventory(inventory: InventoryItem[]): {
     const cost = item.quantity * item.costPerUnit;
     const existing = byIngredient.get(item.ingredientId);
     if (existing) {
-      existing.quantity += item.quantity;
+      const quantity = quantityInCatalogUnit(item.quantity, item.unit, existing.unit);
+      existing.quantity = existing.quantity === null || quantity === null ? null : existing.quantity + quantity;
       existing.totalCost += cost;
     } else {
       byIngredient.set(item.ingredientId, {
