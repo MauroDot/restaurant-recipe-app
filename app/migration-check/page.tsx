@@ -3,6 +3,7 @@
 import { useState, type FormEvent } from "react";
 import { inMemoryPersistence, setPersistence, signInWithEmailAndPassword, signOut } from "firebase/auth";
 import { auth } from "@/lib/firebase";
+import { RecipesResponseSchema } from "@/lib/recipeSchema";
 
 export default function MigrationCheck() {
   const [result,setResult] = useState("");
@@ -39,6 +40,27 @@ export default function MigrationCheck() {
           503:"The invoice test is not enabled or could not reserve its one test attempt.",
         };
         setResult(messages[pilot.status] ?? "The invoice test could not run.");
+      } else if (new URLSearchParams(window.location.search).get("test") === "recipe") {
+        const pilot = await fetch("/api/recipes/generate",{
+          method:"POST",
+          headers:{Authorization:`Bearer ${await user.getIdToken()}`,"Content-Type":"application/json"},
+          body:JSON.stringify({pilot:"fictional-recipe"}),
+          cache:"no-store",
+        });
+        if (pilot.ok) {
+          const events = (await pilot.text()).trim().split("\n").map(line=>JSON.parse(line));
+          if (!events.some(e=>e.type === "error") && events.at(-1)?.type === "done") {
+            const recipes = RecipesResponseSchema.parse(JSON.parse(events.filter(e=>e.type==="text").map(e=>e.text).join(""))).recipes;
+            setResult(`Passed: Render generated three test recipes: ${recipes.map(r=>r.name).join("; ")}. Nothing was saved to your kitchen.`);
+          } else setResult("The recipe test did not pass. No retry was made.");
+        } else {
+          const messages: Record<number,string> = {
+            403:"This test requires the verified owner account.",
+            429:"The one recipe test attempt has already been used.",
+            503:"The recipe test is not enabled or could not reserve its one test attempt.",
+          };
+          setResult(messages[pilot.status] ?? "The recipe test could not run.");
+        }
       } else setResult("Passed: Render recognized your existing Recipe App account. You have been signed out.");
     } catch {
       setResult("Sign-in could not be verified. Use the Recipe App account approved for this check.");

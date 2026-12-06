@@ -31,7 +31,7 @@ export type GenerateRecipesInput = {
  * model — only ingredient name/quantity/unit are generated; costing is
  * computed afterward from our own catalog data (see src/lib/pricing.ts).
  */
-export function generateRecipesStream(input: GenerateRecipesInput) {
+export function generateRecipesStream(input: GenerateRecipesInput, pilotKey?: string) {
   const ingredientList = input.availableIngredients
     .map((i) => `- ${i.name} (unit: ${i.unit})`)
     .join("\n");
@@ -72,9 +72,10 @@ quantity, and unit.
 Available ingredients:
 ${ingredientList}`;
 
-  return client.messages.stream({
+  const provider = pilotKey ? new Anthropic({apiKey:pilotKey,maxRetries:0,timeout:60_000}) : client;
+  return provider.messages.stream({
     model: "claude-opus-5",
-    max_tokens: 8192,
+    max_tokens: pilotKey ? 4096 : 8192,
     thinking: { type: "adaptive" },
     output_config: { format: zodOutputFormat(RecipesResponseSchema) },
     system,

@@ -28,3 +28,25 @@ export async function ownerPilotBlock(identity: VerifiedIdToken, mimeType: strin
     return error(503);
   }
 }
+
+export const recipePilotActive = () =>
+  process.env.RENDER === "true" &&
+  process.env.RENDER_SERVICE_ID === "srv-dcapm1nlk1mc73b51400" &&
+  process.env.RECIPE_OWNER_GENERATION_PILOT === "1" &&
+  process.env.RECIPE_OWNER_INVOICE_PILOT !== "1" &&
+  process.env.RECIPE_PILOT_GATE !== "1" &&
+  process.env.RECIPE_PAID_ENABLED !== "1";
+
+export async function recipePilotBlock(identity: VerifiedIdToken, payload: unknown) {
+  const owner = process.env.RECIPE_MIGRATION_OWNER_EMAIL?.trim().toLowerCase();
+  if (!owner || !identity.emailVerified || identity.email?.trim().toLowerCase() !== owner) return 403;
+  if (typeof payload !== "object" || payload === null || Object.keys(payload).length !== 1 ||
+      !("pilot" in payload) || payload.pilot !== "fictional-recipe") return 400;
+  if (!process.env.RECIPE_OWNER_PILOT_CLAUDE_KEY) return 503;
+  try {
+    const ledger = makeLedger("restaurant-app-test1","recipe-quota",await googleToken(),undefined,"migrationSmoke-owner-generation-v1");
+    return await claimQuota(ledger,new Date("2099-12-01T00:00:00Z"),createHash("sha256").update(identity.uid).digest("hex"),1,1) ? null : 429;
+  } catch {
+    return 503;
+  }
+}
