@@ -5,7 +5,8 @@ import { HttpsError } from "firebase-functions/v2/https";
 export function checkPaidEnrollment(uid: string): { perAccount: number; total: number } {
   const unavailable = () => new HttpsError("unavailable", "Paid requests are not available right now.");
   if (process.env.RECIPE_PAID_ENABLED !== "1" || !process.env.RECIPE_RELEASE_CLAUDE_KEY ||
-      process.env.RECIPE_LEDGER_DATABASE !== "recipe-quota") throw unavailable();
+      process.env.RECIPE_LEDGER_DATABASE !== "recipe-quota" ||
+      !/^wrkspc_[a-zA-Z0-9]+$/.test(process.env.RECIPE_RELEASE_WORKSPACE_ID ?? "")) throw unavailable();
   if (!process.env.RECIPE_PAID_ALLOWED_UIDS?.split(",").map(s=>s.trim()).includes(uid)) {
     throw new HttpsError("permission-denied", "This account is not enrolled for paid requests.");
   }

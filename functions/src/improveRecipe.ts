@@ -135,7 +135,11 @@ export const improveRecipe = onCall(
       .join("\n");
 
     await claimRecipeRevision(uid, quota);
-    const client = new Anthropic({ apiKey: process.env.RECIPE_RELEASE_CLAUDE_KEY, maxRetries: 0 });
+    const client = new Anthropic({
+      apiKey: process.env.RECIPE_RELEASE_CLAUDE_KEY,
+      maxRetries: 0,
+      defaultHeaders: {"anthropic-workspace-id":process.env.RECIPE_RELEASE_WORKSPACE_ID},
+    });
     const response = await client.messages.parse({
       model: "claude-opus-5",
       max_tokens: 8192,
