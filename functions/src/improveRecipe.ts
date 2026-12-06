@@ -42,7 +42,7 @@ const ImprovedRecipeSchema = z.object({
  * doc, never trusted from the client. See chunk 7 plan, correction #4.
  */
 export const improveRecipe = onCall(
-  { region: "us-central1", secrets: ["CLAUDE_API_KEY"], timeoutSeconds: 300 },
+  { region: "us-central1", secrets: ["RECIPE_RELEASE_CLAUDE_KEY"], timeoutSeconds: 300 },
   async (request) => {
     if (!request.auth) {
       throw new HttpsError("unauthenticated", "Sign in required.");
@@ -135,7 +135,7 @@ export const improveRecipe = onCall(
       .join("\n");
 
     await claimRecipeRevision(uid, quota);
-    const client = new Anthropic({ apiKey: process.env.CLAUDE_API_KEY, maxRetries: 0 });
+    const client = new Anthropic({ apiKey: process.env.RECIPE_RELEASE_CLAUDE_KEY, maxRetries: 0 });
     const response = await client.messages.parse({
       model: "claude-opus-5",
       max_tokens: 8192,
