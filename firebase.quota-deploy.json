@@ -1,0 +1,5 @@
+{
+  "firestore": [
+    {"database": "recipe-quota", "rules": "firestore.quota.rules"}
+  ]
+}

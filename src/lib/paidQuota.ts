@@ -1,7 +1,8 @@
 import "server-only";
 import { createHash } from "node:crypto";
 import jwt from "jsonwebtoken";
-import { claimQuota, type Ledger } from "@/lib/quotaCore";
+import { claimQuota } from "@/lib/quotaCore";
+import { makeLedger } from "@/lib/quotaFirestore";
 const oauth = "https://oauth2.googleapis.com/token";
 let cached: { value: string; expires: number } | undefined;
 async function googleToken(): Promise<string> {
@@ -21,35 +22,6 @@ async function googleToken(): Promise<string> {
   if (typeof body.access_token !== "string" || !(body.expires_in > 60)) throw new Error("Invalid quota authorization");
   cached = {value:body.access_token,expires:Date.now() + Math.min(300,body.expires_in-60)*1000};
   return cached.value;
-}
-function makeLedger(project: string, db: string, token: string): Ledger {
-  const path = `projects/${project}/databases/${db}/documents`;
-  const api = `https://firestore.googleapis.com/v1/${path}`;
-  const name = (key: string) => `${path}/recipePaidQuota/${key}`;
-  const headers = { Authorization:`Bearer ${token}`, "Content-Type":"application/json" };
-  return {
-    async read(key) {
-      const res = await fetch(`${api}/recipePaidQuota/${key}`,{headers,cache:"no-store",signal:AbortSignal.timeout(5000)});
-      if (res.status === 404) return {count:0};
-      if (!res.ok) throw new Error("Quota read unavailable");
-      const data = await res.json();
-      if (typeof data.updateTime !== "string" || !/^\d+$/.test(data.fields?.count?.integerValue ?? "")) throw new Error("Invalid quota record");
-      return {count:Number(data.fields.count.integerValue),version:data.updateTime};
-    },
-    async commit(writes) {
-      const res = await fetch(`${api}:commit`,{
-        method:"POST",headers,cache:"no-store",signal:AbortSignal.timeout(5000),
-        body:JSON.stringify({writes:writes.map(w => ({
-          update:{name:name(w.key),fields:{count:{integerValue:String(w.count)}}},
-          currentDocument:w.version ? {updateTime:w.version} : {exists:false},
-        }))}),
-      });
-      if (res.ok) return "committed";
-      const data = await res.json().catch(() => null);
-      if (["ABORTED","ALREADY_EXISTS","FAILED_PRECONDITION"].includes(data?.error?.status)) return "conflict";
-      throw new Error("Quota commit unavailable");
-    },
-  };
 }
 export async function paidRequestBlock(uid: string): Promise<Response | null> {
   const unavailable = () => Response.json({type:"error",message:"Paid requests are not available right now."},{status:503});
