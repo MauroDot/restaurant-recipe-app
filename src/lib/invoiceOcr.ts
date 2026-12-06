@@ -33,7 +33,8 @@ export type InvoiceVisionInput = {
  * the structured-output constraint alone.
  */
 export async function parseInvoiceWithClaudeVision(
-  input: InvoiceVisionInput
+  input: InvoiceVisionInput,
+  pilotKey?: string
 ): Promise<string> {
   const contentBlock =
     input.mimeType === "application/pdf"
@@ -54,7 +55,8 @@ export async function parseInvoiceWithClaudeVision(
           },
         } satisfies Anthropic.ImageBlockParam);
 
-  const message = await client.messages.create({
+  const provider = pilotKey ? new Anthropic({ apiKey: pilotKey, maxRetries: 0, timeout: 45_000 }) : client;
+  const message = await provider.messages.create({
     model: "claude-opus-5",
     max_tokens: 4096,
     thinking: { type: "adaptive" },

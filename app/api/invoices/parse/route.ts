@@ -1,4 +1,5 @@
 import { INVOICE_BODY_MAX, paidBodyFailure, readPaidBody } from "@/lib/boundedPaidBody";
+import { ownerPilotActive, ownerPilotBlock } from "@/lib/ownerPilot";
 import { paidRequestBlock } from "@/lib/paidQuota";
 import Anthropic from "@anthropic-ai/sdk";
 import { parseInvoiceWithClaudeVision } from "@/lib/invoiceOcr";
@@ -7,7 +8,7 @@ import {
   ParseInvoiceRequestSchema,
   invoicePayloadIssue,
 } from "@/lib/invoiceSchema";
-import { verifyFirebaseIdToken } from "@/lib/verifyIdToken";
+import { verifyFirebaseIdToken, type VerifiedIdToken } from "@/lib/verifyIdToken";
 
 // Cheap insurance against Vercel's default serverless timeout — no NDJSON
 // streaming pipeline needed here since a single invoice's response is small
@@ -47,9 +48,9 @@ export async function POST(req: Request) {
     ? authHeader.slice("Bearer ".length)
     : null;
   if (!idToken) return unauthorized();
-  let uid: string;
+  let identity: VerifiedIdToken;
   try {
-    ({uid} = await verifyFirebaseIdToken(idToken));
+    identity = await verifyFirebaseIdToken(idToken);
   } catch {
     return unauthorized();
   }
@@ -64,17 +65,34 @@ export async function POST(req: Request) {
   if (payloadIssue === "too-large") return badRequest("File too large. Maximum size is 3 MiB.");
   if (payloadIssue === "invalid") return badRequest("Invalid invoice encoding.");
 
-  const quotaBlock = await paidRequestBlock(uid);
+  const pilot = ownerPilotActive();
+  const quotaBlock = pilot ? await ownerPilotBlock(identity,parsed.data.mimeType,parsed.data.base64Data) : await paidRequestBlock(identity.uid);
   if (quotaBlock) return quotaBlock;
 
   try {
-    const rawText = await parseInvoiceWithClaudeVision(parsed.data);
+    const pilotKey = pilot ? process.env.RECIPE_OWNER_PILOT_CLAUDE_KEY : undefined;
+    if (pilot && !pilotKey) return new Response(null,{status:503});
+    const rawText = await parseInvoiceWithClaudeVision(parsed.data,pilotKey);
     const validated = InvoiceParseResultSchema.parse(JSON.parse(rawText));
+    if (pilot) {
+      const rows = validated.lineItems;
+      const match = (quantity: number, unit: string, price: number, cost: number) => rows.some(row =>
+        row.itemName.toLowerCase().trim() === "potatoes" && row.quantity === quantity &&
+        row.unit.trim().toLowerCase() === unit && row.unitPrice === price && row.lineCost === cost);
+      const passed = validated.invoiceDate === "2026-12-05" && validated.total === 12 &&
+        rows.length === 2 && match(2,"lb",4,8) && match(16,"oz",0.25,4);
+      console.info(passed ? "RR_OWNER_INVOICE_PASS" : "RR_OWNER_INVOICE_MISMATCH");
+      return Response.json({passed},{status:passed ? 200 : 502,headers:{"Cache-Control":"no-store"}});
+    }
     return new Response(JSON.stringify({ type: "result", data: validated }), {
       status: 200,
       headers: { "Content-Type": "application/json" },
     });
   } catch (err) {
+    if (pilot) {
+      console.error("RR_OWNER_INVOICE_PROVIDER_FAILURE",err instanceof Anthropic.APIError ? err.status : "parse");
+      return Response.json({passed:false},{status:502,headers:{"Cache-Control":"no-store"}});
+    }
     console.error("Invoice parse failed:", err);
     const message =
       err instanceof Anthropic.APIError

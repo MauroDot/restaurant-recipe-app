@@ -38,6 +38,7 @@ async function getGooglePublicCerts(): Promise<Record<string, string>> {
 export type VerifiedIdToken = {
   uid: string;
   email: string | null;
+  emailVerified: boolean;
 };
 
 /**
@@ -81,6 +82,7 @@ export async function verifyFirebaseIdToken(
 
   return {
     uid: payload.sub,
+    emailVerified: payload.email_verified === true,
     email: typeof payload.email === "string" ? payload.email : null,
   };
 }
