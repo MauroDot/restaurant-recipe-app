@@ -4,7 +4,9 @@ import Anthropic from "@anthropic-ai/sdk";
 import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
 import { RecipesResponseSchema } from "@/lib/recipeSchema";
 
-const client = new Anthropic({ apiKey: process.env.CLAUDE_API_KEY, maxRetries: 0 });
+const client = new Anthropic({ apiKey: process.env.CLAUDE_API_KEY, maxRetries: 0,
+  defaultHeaders: process.env.RECIPE_RELEASE_WORKSPACE_ID ?
+    {"anthropic-workspace-id":process.env.RECIPE_RELEASE_WORKSPACE_ID} : undefined });
 
 export type GenerateRecipesInput = {
   availableIngredients: { name: string; unit: string }[];

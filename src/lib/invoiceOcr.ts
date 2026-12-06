@@ -4,7 +4,9 @@ import Anthropic from "@anthropic-ai/sdk";
 import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
 import { InvoiceParseResultSchema, type InvoiceMimeType } from "@/lib/invoiceSchema";
 
-const client = new Anthropic({ apiKey: process.env.CLAUDE_API_KEY, maxRetries: 0 });
+const client = new Anthropic({ apiKey: process.env.CLAUDE_API_KEY, maxRetries: 0,
+  defaultHeaders: process.env.RECIPE_RELEASE_WORKSPACE_ID ?
+    {"anthropic-workspace-id":process.env.RECIPE_RELEASE_WORKSPACE_ID} : undefined });
 
 const SYSTEM_PROMPT = `You are an expert at reading restaurant supplier invoices \
 (from suppliers like Sysco, US Foods, local produce/butcher/dairy vendors). \

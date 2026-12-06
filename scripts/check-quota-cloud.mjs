@@ -36,3 +36,34 @@ if (runId) {
     process.exitCode = 1;
   }
 }
+
+// A named Render deployment may serve the paid bridge only after a key scope
+// and quota read check. This does not invoke an inference request.
+if (process.env.RECIPE_PAID_ENABLED === "1" || process.env.RECIPE_PILOT_GATE === "1") {
+  let phase = "configuration";
+  try {
+    const key = process.env.CLAUDE_API_KEY;
+    const workspace = process.env.RECIPE_RELEASE_WORKSPACE_ID ?? "";
+    const uid = process.env.RECIPE_PAID_ALLOWED_UIDS ?? "";
+    if (process.env.RENDER !== "true" || process.env.RENDER_SERVICE_ID !== "srv-dcapm1nlk1mc73b51400" ||
+        process.env.RECIPE_PAID_ENABLED !== "1" || process.env.RECIPE_PILOT_GATE !== "1" ||
+        process.env.RECIPE_OWNER_INVOICE_PILOT === "1" || process.env.RECIPE_OWNER_GENERATION_PILOT === "1" ||
+        process.env.RECIPE_LEDGER_PROJECT !== "restaurant-app-test1" || process.env.RECIPE_LEDGER_DATABASE !== "recipe-quota" ||
+        process.env.RECIPE_PAID_TOTAL_MONTH !== "5" || process.env.RECIPE_PAID_PER_USER_MONTH !== "5" ||
+        !/^[a-zA-Z0-9_-]{1,128}$/.test(uid) || !key || !/^wrkspc_[a-zA-Z0-9]+$/.test(workspace)) throw Error("Configuration refused");
+    phase = "provider_model";
+    const model = await fetch("https://api.anthropic.com/v1/models/claude-opus-5",{
+      headers:{"x-api-key":key,"anthropic-version":"2023-06-01","anthropic-workspace-id":workspace},
+      redirect:"error",signal:AbortSignal.timeout(12000),
+    });
+    if (!model.ok) throw Error("Cannot verify provider key");
+    phase = "named_quota";
+    const {googleToken} = await import("../src/lib/quotaGoogleAuth.ts");
+    const {makeLedger} = await import("../src/lib/quotaFirestore.ts");
+    await makeLedger("restaurant-app-test1","recipe-quota",await googleToken(),undefined,"migrationSmoke-owner-release").read("readiness-probe");
+    console.info("RR_OWNER_RELEASE_READY: workspace credential and quota read verified without inference");
+  } catch {
+    console.error("RR_OWNER_RELEASE_BLOCKED",phase);
+    process.exitCode=1;
+  }
+}
