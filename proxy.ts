@@ -1,8 +1,9 @@
 import type { NextRequest } from "next/server";
 import { NextResponse } from "next/server";
 
-// The initial Render deployment is infrastructure verification only.
-// Keep all app/API traffic closed until release safeguards are verified.
+// Keep the public application surface explicit; paid POSTs have their own gate.
+const appPages = new Set(["/","/login","/signup","/dashboard","/dashboard/faq","/faq",
+  "/privacy","/password-reset","/password-reset/confirm","/icon.svg","/favicon.ico"]);
 export function proxy(request: NextRequest) {
   if (
     request.nextUrl.pathname === "/healthz" &&
@@ -11,6 +12,13 @@ export function proxy(request: NextRequest) {
     return NextResponse.next();
   }
   const p = request.nextUrl.pathname;
+  if (process.env.RENDER === "true" &&
+      process.env.RENDER_SERVICE_ID === "srv-dcapm1nlk1mc73b51400" &&
+      process.env.RECIPE_PUBLIC_UI === "1" &&
+      (request.method === "GET" || request.method === "HEAD") &&
+      (appPages.has(p) || p.startsWith("/_next/static/") || p === "/api/ingredients/intelligence")) {
+    return NextResponse.next();
+  }
   if (process.env.RENDER === "true" &&
       process.env.RENDER_SERVICE_ID === "srv-dcapm1nlk1mc73b51400" &&
       process.env.RECIPE_PILOT_GATE === "1" &&
