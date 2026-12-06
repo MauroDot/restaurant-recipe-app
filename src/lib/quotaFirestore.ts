@@ -1,13 +1,13 @@
 import type { Ledger } from "./quotaCore";
 
-export function makeLedger(project: string, db: string, token: string, origin = "https://firestore.googleapis.com"): Ledger {
+export function makeLedger(project: string, db: string, token: string, origin = "https://firestore.googleapis.com", collection = "recipePaidQuota"): Ledger {
   const path = `projects/${project}/databases/${db}/documents`;
   const api = `${origin}/v1/${path}`;
-  const name = (key: string) => `${path}/recipePaidQuota/${key}`;
+  const name = (key: string) => `${path}/${collection}/${key}`;
   const headers = { Authorization:`Bearer ${token}`, "Content-Type":"application/json" };
   return {
     async read(key) {
-      const res = await fetch(`${api}/recipePaidQuota/${key}`,{headers,cache:"no-store",signal:AbortSignal.timeout(5000)});
+      const res = await fetch(`${api}/${collection}/${key}`,{headers,cache:"no-store",signal:AbortSignal.timeout(5000)});
       if (res.status === 404) return {count:0};
       if (!res.ok) throw new Error("Quota read unavailable");
       const data = await res.json();

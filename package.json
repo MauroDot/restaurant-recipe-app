@@ -5,6 +5,7 @@
   "scripts": {
     "dev": "next dev",
     "build": "next build",
+    "prestart": "node scripts/check-quota-cloud.mjs",
     "start": "next start",
     "lint": "eslint"
   },
