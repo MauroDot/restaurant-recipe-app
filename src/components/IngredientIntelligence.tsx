@@ -30,6 +30,8 @@ type IntelligenceResponse = {
   priceTrend: {
     avg30d: number;
     avg90d: number;
+    count30d: number;
+    count90d: number;
     change: number;
     direction: "up" | "down" | "stable";
   };
@@ -207,7 +209,7 @@ export default function IngredientIntelligence() {
             </div>
           )}
 
-          {data.priceTrend.avg90d > 0 && (
+          {data.priceTrend.count90d > 0 && data.priceTrend.count30d > 0 && (
             <div>
               <h4 className="mb-1 text-sm font-medium text-zinc-700 dark:text-zinc-300">
                 Price trend
@@ -216,7 +218,7 @@ export default function IngredientIntelligence() {
                 <ResponsiveContainer width="100%" height="100%">
                   <LineChart data={priceHistory}>
                     <Tooltip
-                      formatter={(value) => [`$${Number(value).toFixed(2)}`, "Avg cost/unit"]}
+                      formatter={(value) => [`$${Number(value).toFixed(2)}`, `Avg cost per ${data.unit}`]}
                     />
                     <Line
                       type="monotone"

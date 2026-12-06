@@ -8,7 +8,7 @@ import { createUserWithEmailAndPassword, deleteUser } from "firebase/auth";
 import { collection, doc, serverTimestamp, writeBatch } from "firebase/firestore";
 import { auth, db } from "@/lib/firebase";
 import { useAuth } from "@/lib/authContext";
-import AuthFooter from "@/components/AuthFooter";
+import RecipeAuthShell from "@/components/RecipeAuthShell";
 
 const CUISINE_OPTIONS = [
   { value: "italian", label: "Italian" },
@@ -126,106 +126,100 @@ export default function SignupPage() {
   }
 
   return (
-    <div className="flex flex-1 flex-col items-center justify-center bg-zinc-50 px-4 py-8 dark:bg-black">
-      <div className="w-full max-w-sm rounded border border-black/[.08] bg-white p-8 dark:border-white/[.145] dark:bg-black">
-        <h1 className="mb-6 text-xl font-semibold text-black dark:text-zinc-50">
-          Sign up
-        </h1>
-        <form onSubmit={handleSubmit} className="flex flex-col gap-4">
-          <div>
-            <label
-              htmlFor="restaurantName"
-              className="mb-1 block text-sm font-medium text-zinc-700 dark:text-zinc-300"
-            >
-              Restaurant name
-            </label>
-            <input
-              id="restaurantName"
-              type="text"
-              required
-              value={restaurantName}
-              onChange={(e) => setRestaurantName(e.target.value)}
-              className="w-full rounded border border-black/[.08] bg-transparent px-3 py-2 text-black dark:border-white/[.145] dark:text-zinc-50"
-            />
-          </div>
-          <div>
-            <label
-              htmlFor="cuisine"
-              className="mb-1 block text-sm font-medium text-zinc-700 dark:text-zinc-300"
-            >
-              Cuisine
-            </label>
-            <select
-              id="cuisine"
-              required
-              value={cuisine}
-              onChange={(e) => setCuisine(e.target.value as Cuisine)}
-              className="w-full rounded border border-black/[.08] bg-transparent px-3 py-2 text-black dark:border-white/[.145] dark:text-zinc-50"
-            >
-              {CUISINE_OPTIONS.map((option) => (
-                <option
-                  key={option.value}
-                  value={option.value}
-                  className="text-black dark:bg-black dark:text-zinc-50"
-                >
-                  {option.label}
-                </option>
-              ))}
-            </select>
-          </div>
-          <div>
-            <label
-              htmlFor="email"
-              className="mb-1 block text-sm font-medium text-zinc-700 dark:text-zinc-300"
-            >
-              Email
-            </label>
-            <input
-              id="email"
-              type="email"
-              required
-              autoComplete="email"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              className="w-full rounded border border-black/[.08] bg-transparent px-3 py-2 text-black dark:border-white/[.145] dark:text-zinc-50"
-            />
-          </div>
-          <div>
-            <label
-              htmlFor="password"
-              className="mb-1 block text-sm font-medium text-zinc-700 dark:text-zinc-300"
-            >
-              Password
-            </label>
-            <input
-              id="password"
-              type="password"
-              required
-              autoComplete="new-password"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              className="w-full rounded border border-black/[.08] bg-transparent px-3 py-2 text-black dark:border-white/[.145] dark:text-zinc-50"
-            />
-          </div>
-          {error && (
-            <p className="text-sm text-red-600 dark:text-red-400">{error}</p>
-          )}
-          <button
-            type="submit"
-            disabled={submitting}
-            className="h-11 w-full rounded-full bg-foreground font-medium text-background transition-colors hover:bg-[#383838] disabled:opacity-50 dark:hover:bg-[#ccc]"
+    <RecipeAuthShell title="Sign up">
+      <form onSubmit={handleSubmit} className="flex flex-col gap-4">
+        <div>
+          <label
+            htmlFor="restaurantName"
+            className="mb-1 block text-sm font-medium text-zinc-700 dark:text-zinc-300"
           >
-            {submitting ? "Creating account…" : "Sign up"}
-          </button>
-        </form>
-        <p className="mt-6 text-sm text-zinc-600 dark:text-zinc-400">
-          Already have an account?{" "}
-          <Link href="/login" className="font-medium underline">
-            Log in
-          </Link>
-        </p>
-      </div>
-      <AuthFooter />
-    </div>
+            Restaurant name
+          </label>
+          <input
+            id="restaurantName"
+            type="text"
+            required
+            value={restaurantName}
+            onChange={(e) => setRestaurantName(e.target.value)}
+            className="w-full rounded border border-black/[.08] bg-transparent px-3 py-2 text-black dark:border-white/[.145] dark:text-zinc-50"
+          />
+        </div>
+        <div>
+          <label
+            htmlFor="cuisine"
+            className="mb-1 block text-sm font-medium text-zinc-700 dark:text-zinc-300"
+          >
+            Cuisine
+          </label>
+          <select
+            id="cuisine"
+            required
+            value={cuisine}
+            onChange={(e) => setCuisine(e.target.value as Cuisine)}
+            className="w-full rounded border border-black/[.08] bg-transparent px-3 py-2 text-black dark:border-white/[.145] dark:text-zinc-50"
+          >
+            {CUISINE_OPTIONS.map((option) => (
+              <option
+                key={option.value}
+                value={option.value}
+                className="text-black dark:bg-black dark:text-zinc-50"
+              >
+                {option.label}
+              </option>
+            ))}
+          </select>
+        </div>
+        <div>
+          <label
+            htmlFor="email"
+            className="mb-1 block text-sm font-medium text-zinc-700 dark:text-zinc-300"
+          >
+            Email
+          </label>
+          <input
+            id="email"
+            type="email"
+            required
+            autoComplete="email"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            className="w-full rounded border border-black/[.08] bg-transparent px-3 py-2 text-black dark:border-white/[.145] dark:text-zinc-50"
+          />
+        </div>
+        <div>
+          <label
+            htmlFor="password"
+            className="mb-1 block text-sm font-medium text-zinc-700 dark:text-zinc-300"
+          >
+            Password
+          </label>
+          <input
+            id="password"
+            type="password"
+            required
+            autoComplete="new-password"
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            className="w-full rounded border border-black/[.08] bg-transparent px-3 py-2 text-black dark:border-white/[.145] dark:text-zinc-50"
+          />
+        </div>
+        {error && (
+          <p role="alert" className="text-sm text-red-600 dark:text-red-400">{error}</p>
+        )}
+        <button
+          type="submit"
+          disabled={submitting}
+          className="h-11 w-full rounded-full bg-foreground font-medium text-background transition-colors hover:bg-[#383838] disabled:opacity-50 dark:hover:bg-[#ccc]"
+        >
+          {submitting ? "Creating account…" : "Sign up"}
+        </button>
+      </form>
+      <p className="mt-6 text-sm text-zinc-600 dark:text-zinc-400">
+        Already have an account?{" "}
+        <Link href="/login" className="font-medium underline">
+          Log in
+        </Link>
+      </p>
+    </RecipeAuthShell>
   );
 }

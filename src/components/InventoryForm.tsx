@@ -92,10 +92,11 @@ export default function InventoryForm({
       className="flex flex-col gap-4 rounded border border-black/[.08] bg-white p-6 dark:border-white/[.145] dark:bg-black sm:flex-row sm:flex-wrap sm:items-end"
     >
       <div className="flex flex-col gap-1">
-        <label className="text-sm font-medium text-zinc-700 dark:text-zinc-300">
+        <label htmlFor="stock-item" className="text-sm font-medium text-zinc-700 dark:text-zinc-300">
           Item
         </label>
         <select
+          id="stock-item"
           required
           value={ingredientId}
           onChange={(e) => handleIngredientChange(e.target.value)}
@@ -116,10 +117,11 @@ export default function InventoryForm({
       </div>
 
       <div className="flex flex-col gap-1">
-        <label className="text-sm font-medium text-zinc-700 dark:text-zinc-300">
+        <label htmlFor="stock-quantity" className="text-sm font-medium text-zinc-700 dark:text-zinc-300">
           Quantity
         </label>
         <input
+          id="stock-quantity"
           type="number"
           min="0.01"
           step="0.01"
@@ -131,10 +133,11 @@ export default function InventoryForm({
       </div>
 
       <div className="flex flex-col gap-1">
-        <label className="text-sm font-medium text-zinc-700 dark:text-zinc-300">
+        <label htmlFor="stock-unit" className="text-sm font-medium text-zinc-700 dark:text-zinc-300">
           Unit
         </label>
         <input
+          id="stock-unit"
           type="text"
           required
           value={unit}
@@ -144,10 +147,11 @@ export default function InventoryForm({
       </div>
 
       <div className="flex flex-col gap-1">
-        <label className="text-sm font-medium text-zinc-700 dark:text-zinc-300">
+        <label htmlFor="stock-cost-unit" className="text-sm font-medium text-zinc-700 dark:text-zinc-300">
           Cost/unit ($)
         </label>
         <input
+          id="stock-cost-unit"
           type="number"
           min="0"
           step="0.01"
@@ -159,10 +163,11 @@ export default function InventoryForm({
       </div>
 
       <div className="flex flex-col gap-1">
-        <label className="text-sm font-medium text-zinc-700 dark:text-zinc-300">
+        <label htmlFor="stock-supplier" className="text-sm font-medium text-zinc-700 dark:text-zinc-300">
           Supplier
         </label>
         <input
+          id="stock-supplier"
           type="text"
           required
           value={supplier}
@@ -173,10 +178,11 @@ export default function InventoryForm({
       </div>
 
       <div className="flex flex-col gap-1">
-        <label className="text-sm font-medium text-zinc-700 dark:text-zinc-300">
+        <label htmlFor="stock-date-received" className="text-sm font-medium text-zinc-700 dark:text-zinc-300">
           Date received
         </label>
         <input
+          id="stock-date-received"
           type="date"
           required
           value={dateReceived}
@@ -186,10 +192,11 @@ export default function InventoryForm({
       </div>
 
       <div className="flex flex-col gap-1">
-        <label className="text-sm font-medium text-zinc-700 dark:text-zinc-300">
+        <label htmlFor="stock-expiry-optional" className="text-sm font-medium text-zinc-700 dark:text-zinc-300">
           Expiry (optional)
         </label>
         <input
+          id="stock-expiry-optional"
           type="date"
           value={expiryDate}
           onChange={(e) => setExpiryDate(e.target.value)}

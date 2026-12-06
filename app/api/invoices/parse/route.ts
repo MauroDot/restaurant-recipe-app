@@ -3,7 +3,7 @@ import { parseInvoiceWithClaudeVision } from "@/lib/invoiceOcr";
 import {
   InvoiceParseResultSchema,
   ParseInvoiceRequestSchema,
-  MAX_INVOICE_FILE_BYTES,
+  invoicePayloadIssue,
 } from "@/lib/invoiceSchema";
 import { verifyFirebaseIdToken } from "@/lib/verifyIdToken";
 
@@ -55,14 +55,9 @@ export async function POST(req: Request) {
   const parsed = ParseInvoiceRequestSchema.safeParse(body);
   if (!parsed.success) return badRequest("Invalid request.");
 
-  // Defensive server-side size check — the client enforces this pre-upload,
-  // but this route accepts a raw base64 payload from any caller with a
-  // valid token, so re-verify here rather than trusting the client alone.
-  // Base64 encodes 3 bytes as 4 characters, so decoded size ≈ length * 3/4.
-  const approxDecodedBytes = (parsed.data.base64Data.length * 3) / 4;
-  if (approxDecodedBytes > MAX_INVOICE_FILE_BYTES) {
-    return badRequest("File too large.");
-  }
+  const payloadIssue = invoicePayloadIssue(parsed.data.base64Data);
+  if (payloadIssue === "too-large") return badRequest("File too large. Maximum size is 3 MiB.");
+  if (payloadIssue === "invalid") return badRequest("Invalid invoice encoding.");
 
   try {
     const rawText = await parseInvoiceWithClaudeVision(parsed.data);

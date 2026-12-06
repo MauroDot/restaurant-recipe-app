@@ -60,9 +60,9 @@ export default function DashboardPage() {
   }
 
   return (
-    <div className="flex flex-1 flex-col bg-zinc-50 dark:bg-black">
-      <header className="flex items-center justify-between border-b border-black/[.08] bg-white px-6 py-4 dark:border-white/[.145] dark:bg-black">
-        <span className="text-sm text-zinc-600 dark:text-zinc-400">
+    <div className="rr-dashboard flex min-w-0 flex-1 flex-col bg-zinc-50 dark:bg-black">
+      <header className="flex flex-wrap items-center justify-between gap-2 border-b border-black/[.08] bg-white px-3 py-3 sm:px-6 sm:py-4 dark:border-white/[.145] dark:bg-black">
+        <span className="min-w-0 break-all text-sm text-zinc-600 dark:text-zinc-400">
           {currentUser.email}
         </span>
         <div className="flex gap-2">
@@ -76,7 +76,7 @@ export default function DashboardPage() {
         </div>
       </header>
 
-      <nav className="flex gap-2 border-b border-black/[.08] bg-white px-6 dark:border-white/[.145] dark:bg-black">
+      <nav aria-label="Kitchen workspace" className="grid grid-cols-2 gap-1 border-b border-black/[.08] bg-white px-3 py-2 sm:grid-cols-3 md:flex md:flex-wrap md:gap-2 md:px-6 md:py-0 dark:border-white/[.145] dark:bg-black">
         {(
           [
             { key: "generate", label: "Generate Recipe" },
@@ -101,7 +101,7 @@ export default function DashboardPage() {
         ))}
       </nav>
 
-      <main className="flex-1 px-6 py-8">
+      <main className="min-w-0 flex-1 px-3 py-4 sm:px-6 sm:py-8">
         {tab === "generate" && <GenerateRecipeForm />}
         {tab === "recipes" && <RecipesList />}
         {tab === "inventory" && <InventoryTab />}

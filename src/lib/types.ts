@@ -39,7 +39,9 @@ export type CostHistoryEntry = {
   costPerUnit: number;
   supplier: string;
   quantity: number;
+  unit?: string;
   notes?: string;
+  invoiceId?: string;
 };
 
 export type WasteLogEntry = {
@@ -83,6 +85,8 @@ export type Invoice = {
   rawOcrText: string;
   status: InvoiceStatus;
   lineItems: InvoiceLineItem[];
+  /** Only invoices saved after retry protection was introduced are eligible. */
+  inventoryImportVersion?: 1;
   parsedErrors?: string[];
   createdAt?: Timestamp;
   reviewedAt?: Timestamp | null;

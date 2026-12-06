@@ -1,8 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { Timestamp } from "firebase/firestore";
-import { addInventoryPurchase } from "@/lib/inventoryActions";
+import { importInvoiceStock } from "@/lib/inventoryActions";
+import { invoiceLineNeedsReview } from "@/lib/invoiceImport";
 import type { Ingredient, Invoice } from "@/lib/types";
 
 function suggestMatch(itemName: string, ingredients: Ingredient[]): string {
@@ -27,14 +27,14 @@ export default function InvoiceToInventory({
   onDone: () => void;
 }) {
   const [checked, setChecked] = useState<boolean[]>(
-    invoice.lineItems.map(() => true)
+    invoice.lineItems.map((line) => !invoiceLineNeedsReview(line))
   );
   const [matches, setMatches] = useState<string[]>(
     invoice.lineItems.map((li) => suggestMatch(li.itemName, ingredients))
   );
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [addedCount, setAddedCount] = useState<number | null>(null);
+  const [result, setResult] = useState<{ added: number; alreadyImported: number } | null>(null);
 
   const anyCheckedUnmatched = invoice.lineItems.some(
     (_, i) => checked[i] && !matches[i]
@@ -45,27 +45,11 @@ export default function InvoiceToInventory({
     setError(null);
     setSubmitting(true);
     try {
-      const dateReceived = invoice.invoiceDate ?? Timestamp.now();
-      const rows = invoice.lineItems
-        .map((li, i) => ({ li, ingredientId: matches[i], on: checked[i] }))
-        .filter((r) => r.on && r.ingredientId);
-
-      await Promise.all(
-        rows.map((row) =>
-          addInventoryPurchase({
-            restaurantId,
-            ingredientId: row.ingredientId,
-            itemName: row.li.itemName,
-            quantity: row.li.quantity,
-            unit: row.li.unit,
-            costPerUnit: row.li.unitPrice,
-            supplier: invoice.supplier,
-            dateReceived,
-          })
-        )
+      if (!invoice.id) throw new Error("Invoice must be saved first.");
+      const rows = invoice.lineItems.flatMap((_, lineIndex) =>
+        checked[lineIndex] ? [{ lineIndex, ingredientId: matches[lineIndex] }] : []
       );
-
-      setAddedCount(rows.length);
+      setResult(await importInvoiceStock(restaurantId, invoice.id, rows));
     } catch {
       setError("Couldn't add items to inventory. Please try again.");
     } finally {
@@ -73,15 +57,16 @@ export default function InvoiceToInventory({
     }
   }
 
-  if (addedCount !== null) {
+  if (result) {
     return (
       <div className="rounded border border-black/[.08] bg-white p-6 dark:border-white/[.145] dark:bg-black">
         <p className="mb-4 text-sm text-black dark:text-zinc-50">
-          Added {addedCount} {addedCount === 1 ? "item" : "items"} to
-          Inventory.
+          Added {result.added} {result.added === 1 ? "item" : "items"} to inventory.
+          {result.alreadyImported > 0 && ` Already imported: ${result.alreadyImported}.`}
         </p>
         <button
           onClick={onDone}
+          disabled={submitting}
           className="h-10 rounded-full bg-foreground px-5 text-sm font-medium text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc]"
         >
           Done
@@ -97,24 +82,29 @@ export default function InvoiceToInventory({
       </h3>
 
       <div className="overflow-x-auto">
-        <table className="w-full text-left text-sm">
-          <thead>
-            <tr className="border-b border-black/[.08] text-zinc-600 dark:border-white/[.145] dark:text-zinc-400">
-              <th className="py-2 pr-4"></th>
-              <th className="py-2 pr-4">Parsed item</th>
-              <th className="py-2 pr-4">Qty</th>
-              <th className="py-2 pr-4">Match to ingredient</th>
+        <table role="table" className="rr-card-table w-full text-left text-sm">
+          <thead role="rowgroup">
+            <tr role="row" className="border-b border-black/[.08] text-zinc-600 dark:border-white/[.145] dark:text-zinc-400">
+              <th role="columnheader" scope="col" className="py-2 pr-4"><span className="sr-only">Import</span></th>
+              <th role="columnheader" scope="col" className="py-2 pr-4">Parsed item</th>
+              <th role="columnheader" scope="col" className="py-2 pr-4">Qty</th>
+              <th role="columnheader" scope="col" className="py-2 pr-4">Match to ingredient</th>
             </tr>
           </thead>
-          <tbody>
+          <tbody role="rowgroup">
             {invoice.lineItems.map((li, i) => (
               <tr
+                role="row"
                 key={i}
                 className="border-b border-black/[.04] dark:border-white/[.08]"
               >
-                <td className="py-2 pr-4">
+                <td role="cell" className="py-2 pr-4">
+                  <span className="rr-cell-label" aria-hidden="true">Import</span>
+                  <div className="rr-cell-value">
                   <input
                     type="checkbox"
+                    aria-label={`Import ${li.itemName}`}
+                    disabled={submitting || invoiceLineNeedsReview(li)}
                     checked={checked[i]}
                     onChange={(e) =>
                       setChecked((c) =>
@@ -122,15 +112,31 @@ export default function InvoiceToInventory({
                       )
                     }
                   />
+                  </div>
                 </td>
-                <td className="py-2 pr-4 text-black dark:text-zinc-50">
+                <td role="cell" className="py-2 pr-4 text-black dark:text-zinc-50">
+                  <span className="rr-cell-label" aria-hidden="true">Parsed item</span>
+                  <div className="rr-cell-value">
                   {li.itemName}
+                  {invoiceLineNeedsReview(li) && (
+                    <p className="text-xs text-amber-700 dark:text-amber-300">
+                      Needs review: confirm the quantity, unit price, and printed line total before adding stock.
+                    </p>
+                  )}
+                  </div>
                 </td>
-                <td className="py-2 pr-4">
+                <td role="cell" className="py-2 pr-4">
+                  <span className="rr-cell-label" aria-hidden="true">Quantity</span>
+                  <div className="rr-cell-value">
                   {li.quantity} {li.unit}
+                  </div>
                 </td>
-                <td className="py-2 pr-4">
+                <td role="cell" className="py-2 pr-4">
+                  <span className="rr-cell-label" aria-hidden="true">Ingredient</span>
+                  <div className="rr-cell-value">
                   <select
+                    aria-label={`Ingredient for ${li.itemName}`}
+                    disabled={submitting || invoiceLineNeedsReview(li)}
                     value={matches[i]}
                     onChange={(e) =>
                       setMatches((m) =>
@@ -149,6 +155,7 @@ export default function InvoiceToInventory({
                         </option>
                       ))}
                   </select>
+                  </div>
                 </td>
               </tr>
             ))}
@@ -160,7 +167,7 @@ export default function InvoiceToInventory({
         <p className="text-sm text-red-600 dark:text-red-400">{error}</p>
       )}
 
-      <div className="flex gap-3">
+      <div className="flex flex-col gap-3 sm:flex-row">
         <button
           onClick={handleAddSelected}
           disabled={submitting || !anyChecked || anyCheckedUnmatched}
@@ -170,6 +177,7 @@ export default function InvoiceToInventory({
         </button>
         <button
           onClick={onDone}
+          disabled={submitting}
           className="h-10 rounded-full border border-black/[.08] px-5 text-sm font-medium hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a]"
         >
           Skip

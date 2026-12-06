@@ -180,6 +180,12 @@ Improve this recipe to directly address the feedback above while keeping its ess
     });
     const ingredientMap = buildIngredientMap(catalog);
     const breakdown = calculateRecipeCost(improved.ingredients, ingredientMap, recipe.servings);
+    if (breakdown.missingIngredients.length || breakdown.unpricedIngredients.length) {
+      throw new HttpsError(
+        "failed-precondition",
+        "The revision could not be fully priced from the catalog. Your original recipe was not changed."
+      );
+    }
     const menuPrices = recommendMenuPrice(breakdown.costPerPortion);
 
     const newRef = db.collection("recipes").doc();

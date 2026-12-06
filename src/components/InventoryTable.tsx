@@ -130,19 +130,19 @@ export default function InventoryTable({
         </p>
       ) : (
         <div className="overflow-x-auto">
-          <table className="w-full text-left text-sm">
-            <thead>
-              <tr className="border-b border-black/[.08] text-zinc-600 dark:border-white/[.145] dark:text-zinc-400">
-                <th className="py-2 pr-4">Item</th>
-                <th className="py-2 pr-4">Qty</th>
-                <th className="py-2 pr-4">Unit</th>
-                <th className="py-2 pr-4">$/Unit</th>
-                <th className="py-2 pr-4">Supplier</th>
-                <th className="py-2 pr-4">Expires</th>
-                <th className="py-2 pr-4">Actions</th>
+          <table role="table" className="rr-card-table w-full text-left text-sm">
+            <thead role="rowgroup">
+              <tr role="row" className="border-b border-black/[.08] text-zinc-600 dark:border-white/[.145] dark:text-zinc-400">
+                <th role="columnheader" scope="col" className="py-2 pr-4">Item</th>
+                <th role="columnheader" scope="col" className="py-2 pr-4">Qty</th>
+                <th role="columnheader" scope="col" className="py-2 pr-4">Unit</th>
+                <th role="columnheader" scope="col" className="py-2 pr-4">$/Unit</th>
+                <th role="columnheader" scope="col" className="py-2 pr-4">Supplier</th>
+                <th role="columnheader" scope="col" className="py-2 pr-4">Expires</th>
+                <th role="columnheader" scope="col" className="py-2 pr-4">Actions</th>
               </tr>
             </thead>
-            <tbody>
+            <tbody role="rowgroup">
               {items.map((item) => {
                 const isEditing = editingId === item.id;
                 const isBusy = busyId === item.id;
@@ -151,18 +151,25 @@ export default function InventoryTable({
                   : null;
                 return (
                   <tr
+                    role="row"
                     key={item.id}
                     className="border-b border-black/[.04] dark:border-white/[.08]"
                   >
-                    <td className="py-2 pr-4 text-black dark:text-zinc-50">
+                    <td role="cell" className="py-2 pr-4 text-black dark:text-zinc-50">
+                      <span className="rr-cell-label" aria-hidden="true">Item</span>
+                      <div className="rr-cell-value">
                       {item.itemName}
+                      </div>
                     </td>
-                    <td className="py-2 pr-4">
+                    <td role="cell" className="py-2 pr-4">
+                      <span className="rr-cell-label" aria-hidden="true">Quantity</span>
+                      <div className="rr-cell-value">
                       {isEditing ? (
                         <input
                           type="number"
                           min="0"
                           step="0.01"
+                          aria-label={`Quantity for ${item.itemName}`}
                           value={editQuantity}
                           onChange={(e) => setEditQuantity(e.target.value)}
                           className="w-20 rounded border border-black/[.08] bg-transparent px-2 py-1 text-black dark:border-white/[.145] dark:text-zinc-50"
@@ -170,21 +177,36 @@ export default function InventoryTable({
                       ) : (
                         item.quantity
                       )}
+                      </div>
                     </td>
-                    <td className="py-2 pr-4">{item.unit}</td>
-                    <td className="py-2 pr-4">
+                    <td role="cell" className="py-2 pr-4">
+                      <span className="rr-cell-label" aria-hidden="true">Unit</span>
+                      <div className="rr-cell-value">{item.unit}</div>
+                    </td>
+                    <td role="cell" className="py-2 pr-4">
+                      <span className="rr-cell-label" aria-hidden="true">Unit cost</span>
+                      <div className="rr-cell-value">
                       ${item.costPerUnit.toFixed(2)}
+                      </div>
                     </td>
-                    <td className="py-2 pr-4">{item.supplier}</td>
-                    <td className="py-2 pr-4">
+                    <td role="cell" className="py-2 pr-4">
+                      <span className="rr-cell-label" aria-hidden="true">Supplier</span>
+                      <div className="rr-cell-value">{item.supplier}</div>
+                    </td>
+                    <td role="cell" className="py-2 pr-4">
+                      <span className="rr-cell-label" aria-hidden="true">Expires</span>
+                      <div className="rr-cell-value">
                       {remaining === null
                         ? "—"
                         : remaining < 0
                           ? "Expired"
                           : `${remaining}d`}
+                      </div>
                     </td>
-                    <td className="py-2 pr-4">
-                      <div className="flex gap-2">
+                    <td role="cell" data-actions className="py-2 pr-4">
+                      <span className="rr-cell-label" aria-hidden="true">Actions</span>
+                      <div className="rr-cell-value">
+                      <div className="flex flex-wrap gap-2">
                         {isEditing ? (
                           <button
                             onClick={() => saveEdit(item)}
@@ -223,6 +245,7 @@ export default function InventoryTable({
                         >
                           Rate
                         </button>
+                      </div>
                       </div>
                     </td>
                   </tr>

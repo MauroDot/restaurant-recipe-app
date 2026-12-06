@@ -1,5 +1,7 @@
 "use client";
 
+import { parseInvoiceDate } from "@/lib/invoiceDate";
+
 import { useState } from "react";
 import type { InvoiceParseResult } from "@/lib/invoiceSchema";
 import type { InvoiceLineItem } from "@/lib/types";
@@ -82,19 +84,20 @@ export default function InvoiceReview({
     !Number.isNaN(Number(item.unitPrice)) &&
     !Number.isNaN(Number(item.lineCost));
 
+  const parsedInvoiceDate = parseInvoiceDate(invoiceDate);
   const canConfirm =
     supplier.trim() !== "" &&
-    invoiceDate.trim() !== "" &&
+    parsedInvoiceDate !== null &&
     total.trim() !== "" &&
     !Number.isNaN(Number(total)) &&
     lineItems.length > 0 &&
     lineItems.every(isValidItem);
 
   function handleConfirm() {
-    if (!canConfirm) return;
+    if (!canConfirm || !parsedInvoiceDate) return;
     onConfirm({
       supplier: supplier.trim(),
-      invoiceDate: new Date(invoiceDate),
+      invoiceDate: parsedInvoiceDate,
       total: Number(total),
       lineItems: lineItems.map((item) => ({
         itemName: item.itemName.trim(),
@@ -124,24 +127,26 @@ export default function InvoiceReview({
         </div>
       )}
 
-      <div className="flex flex-wrap gap-4">
+      <div className="grid grid-cols-1 gap-4 sm:flex sm:flex-wrap">
         <div className="flex flex-col gap-1">
-          <label className="text-sm font-medium text-zinc-700 dark:text-zinc-300">
+          <label htmlFor="invoice-supplier" className="text-sm font-medium text-zinc-700 dark:text-zinc-300">
             Supplier
           </label>
           <input
+            id="invoice-supplier"
             type="text"
             value={supplier}
             onChange={(e) => setSupplier(e.target.value)}
             placeholder="Required"
-            className="w-48 rounded border border-black/[.08] bg-transparent px-3 py-2 text-black dark:border-white/[.145] dark:text-zinc-50"
+            className="w-full sm:w-48 rounded border border-black/[.08] bg-transparent px-3 py-2 text-black dark:border-white/[.145] dark:text-zinc-50"
           />
         </div>
         <div className="flex flex-col gap-1">
-          <label className="text-sm font-medium text-zinc-700 dark:text-zinc-300">
+          <label htmlFor="invoice-date" className="text-sm font-medium text-zinc-700 dark:text-zinc-300">
             Invoice date
           </label>
           <input
+            id="invoice-date"
             type="date"
             value={invoiceDate}
             onChange={(e) => setInvoiceDate(e.target.value)}
@@ -149,17 +154,18 @@ export default function InvoiceReview({
           />
         </div>
         <div className="flex flex-col gap-1">
-          <label className="text-sm font-medium text-zinc-700 dark:text-zinc-300">
+          <label htmlFor="invoice-total" className="text-sm font-medium text-zinc-700 dark:text-zinc-300">
             Total ($)
           </label>
           <input
+            id="invoice-total"
             type="number"
             min="0"
             step="0.01"
             value={total}
             onChange={(e) => setTotal(e.target.value)}
             placeholder="Required"
-            className="w-28 rounded border border-black/[.08] bg-transparent px-3 py-2 text-black dark:border-white/[.145] dark:text-zinc-50"
+            className="w-full sm:w-28 rounded border border-black/[.08] bg-transparent px-3 py-2 text-black dark:border-white/[.145] dark:text-zinc-50"
           />
         </div>
       </div>
@@ -169,101 +175,139 @@ export default function InvoiceReview({
           Line items
         </h4>
         <div className="overflow-x-auto">
-          <table className="w-full text-left text-sm">
-            <thead>
-              <tr className="border-b border-black/[.08] text-zinc-600 dark:border-white/[.145] dark:text-zinc-400">
-                <th className="py-2 pr-4">Item</th>
-                <th className="py-2 pr-4">Qty</th>
-                <th className="py-2 pr-4">Unit</th>
-                <th className="py-2 pr-4">$/Unit</th>
-                <th className="py-2 pr-4">Line cost</th>
-                <th className="py-2 pr-4">Actions</th>
+          <table role="table" className="rr-card-table w-full text-left text-sm">
+            <thead role="rowgroup">
+              <tr role="row" className="border-b border-black/[.08] text-zinc-600 dark:border-white/[.145] dark:text-zinc-400">
+                <th role="columnheader" scope="col" className="py-2 pr-4">Item</th>
+                <th role="columnheader" scope="col" className="py-2 pr-4">Qty</th>
+                <th role="columnheader" scope="col" className="py-2 pr-4">Unit</th>
+                <th role="columnheader" scope="col" className="py-2 pr-4">$/Unit</th>
+                <th role="columnheader" scope="col" className="py-2 pr-4">Line cost</th>
+                <th role="columnheader" scope="col" className="py-2 pr-4">Actions</th>
               </tr>
             </thead>
-            <tbody>
+            <tbody role="rowgroup">
               {lineItems.map((item, index) => {
                 const isEditing = editingIndex === index;
                 return (
                   <tr
+                    role="row"
                     key={index}
                     className="border-b border-black/[.04] dark:border-white/[.08]"
                   >
                     {isEditing ? (
                       <>
-                        <td className="py-2 pr-4">
+                        <td role="cell" className="py-2 pr-4">
+                          <span className="rr-cell-label" aria-hidden="true">Item</span>
+                          <div className="rr-cell-value">
                           <input
                             type="text"
+                            aria-label={`Item for line ${index + 1}`}
                             value={item.itemName}
                             onChange={(e) =>
                               updateItem(index, { itemName: e.target.value })
                             }
                             className="w-32 rounded border border-black/[.08] bg-transparent px-2 py-1 text-black dark:border-white/[.145] dark:text-zinc-50"
                           />
+                          </div>
                         </td>
-                        <td className="py-2 pr-4">
+                        <td role="cell" className="py-2 pr-4">
+                          <span className="rr-cell-label" aria-hidden="true">Quantity</span>
+                          <div className="rr-cell-value">
                           <input
                             type="number"
                             min="0"
                             step="0.01"
+                            aria-label={`Quantity for line ${index + 1}`}
                             value={item.quantity}
                             onChange={(e) =>
                               updateItem(index, { quantity: e.target.value })
                             }
                             className="w-20 rounded border border-black/[.08] bg-transparent px-2 py-1 text-black dark:border-white/[.145] dark:text-zinc-50"
                           />
+                          </div>
                         </td>
-                        <td className="py-2 pr-4">
+                        <td role="cell" className="py-2 pr-4">
+                          <span className="rr-cell-label" aria-hidden="true">Unit</span>
+                          <div className="rr-cell-value">
                           <input
                             type="text"
+                            aria-label={`Unit for line ${index + 1}`}
                             value={item.unit}
                             onChange={(e) =>
                               updateItem(index, { unit: e.target.value })
                             }
                             className="w-16 rounded border border-black/[.08] bg-transparent px-2 py-1 text-black dark:border-white/[.145] dark:text-zinc-50"
                           />
+                          </div>
                         </td>
-                        <td className="py-2 pr-4">
+                        <td role="cell" className="py-2 pr-4">
+                          <span className="rr-cell-label" aria-hidden="true">Unit price</span>
+                          <div className="rr-cell-value">
                           <input
                             type="number"
                             min="0"
                             step="0.01"
+                            aria-label={`Unit price for line ${index + 1}`}
                             value={item.unitPrice}
                             onChange={(e) =>
                               updateItem(index, { unitPrice: e.target.value })
                             }
                             className="w-20 rounded border border-black/[.08] bg-transparent px-2 py-1 text-black dark:border-white/[.145] dark:text-zinc-50"
                           />
+                          </div>
                         </td>
-                        <td className="py-2 pr-4">
+                        <td role="cell" className="py-2 pr-4">
+                          <span className="rr-cell-label" aria-hidden="true">Line cost</span>
+                          <div className="rr-cell-value">
                           <input
                             type="number"
                             min="0"
                             step="0.01"
+                            aria-label={`Line cost for line ${index + 1}`}
                             value={item.lineCost}
                             onChange={(e) =>
                               updateItem(index, { lineCost: e.target.value })
                             }
                             className="w-20 rounded border border-black/[.08] bg-transparent px-2 py-1 text-black dark:border-white/[.145] dark:text-zinc-50"
                           />
+                          </div>
                         </td>
                       </>
                     ) : (
                       <>
-                        <td className="py-2 pr-4 text-black dark:text-zinc-50">
+                        <td role="cell" className="py-2 pr-4 text-black dark:text-zinc-50">
+                          <span className="rr-cell-label" aria-hidden="true">Item</span>
+                          <div className="rr-cell-value">
                           {item.itemName || "—"}
+                          </div>
                         </td>
-                        <td className="py-2 pr-4">{item.quantity}</td>
-                        <td className="py-2 pr-4">{item.unit}</td>
-                        <td className="py-2 pr-4">
+                        <td role="cell" className="py-2 pr-4">
+                          <span className="rr-cell-label" aria-hidden="true">Quantity</span>
+                          <div className="rr-cell-value">{item.quantity}</div>
+                        </td>
+                        <td role="cell" className="py-2 pr-4">
+                          <span className="rr-cell-label" aria-hidden="true">Unit</span>
+                          <div className="rr-cell-value">{item.unit}</div>
+                        </td>
+                        <td role="cell" className="py-2 pr-4">
+                          <span className="rr-cell-label" aria-hidden="true">Unit price</span>
+                          <div className="rr-cell-value">
                           ${Number(item.unitPrice || 0).toFixed(2)}
+                          </div>
                         </td>
-                        <td className="py-2 pr-4">
+                        <td role="cell" className="py-2 pr-4">
+                          <span className="rr-cell-label" aria-hidden="true">Line cost</span>
+                          <div className="rr-cell-value">
                           ${Number(item.lineCost || 0).toFixed(2)}
+                          </div>
                         </td>
                       </>
                     )}
-                    <td className="py-2 pr-4">
-                      <div className="flex gap-2">
+                    <td role="cell" data-actions className="py-2 pr-4">
+                      <span className="rr-cell-label" aria-hidden="true">Actions</span>
+                      <div className="rr-cell-value">
+                      <div className="flex flex-wrap gap-2">
                         <button
                           onClick={() =>
                             setEditingIndex(isEditing ? null : index)
@@ -278,6 +322,7 @@ export default function InvoiceReview({
                         >
                           Delete
                         </button>
+                      </div>
                       </div>
                     </td>
                   </tr>
@@ -294,7 +339,7 @@ export default function InvoiceReview({
         </button>
       </div>
 
-      <div className="flex gap-3">
+      <div className="flex flex-col gap-3 sm:flex-row">
         <button
           onClick={handleConfirm}
           disabled={!canConfirm}
