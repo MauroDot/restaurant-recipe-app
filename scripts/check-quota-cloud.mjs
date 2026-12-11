@@ -57,10 +57,27 @@ if (process.env.RECIPE_PAID_ENABLED === "1" || process.env.RECIPE_PILOT_GATE ===
       redirect:"error",signal:AbortSignal.timeout(12000),
     });
     if (!model.ok) throw Error("Cannot verify provider key");
+    const tester = process.env.RECIPE_TESTER_EMAIL;
+    if (tester) {
+      phase = "tester_configuration";
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(tester.trim())) throw Error("Tester email config refused");
+      phase = "tester_model";
+      const {TESTER_MODEL} = await import("../src/lib/testerGrant.ts");
+      const check = await fetch(`https://api.anthropic.com/v1/models/${TESTER_MODEL}`,{
+        headers:{"x-api-key":key,"anthropic-version":"2023-06-01","anthropic-workspace-id":workspace},
+        redirect:"error",signal:AbortSignal.timeout(12000),
+      });
+      if (!check.ok) throw Error("Tester model is not available in the capped workspace");
+    }
     phase = "named_quota";
     const {googleToken} = await import("../src/lib/quotaGoogleAuth.ts");
     const {makeLedger} = await import("../src/lib/quotaFirestore.ts");
     await makeLedger("restaurant-app-test1","recipe-quota",await googleToken(),undefined,"migrationSmoke-owner-release").read("readiness-probe");
+    if (tester) {
+      phase = "tester_quota";
+      await makeLedger("restaurant-app-test1","recipe-quota",await googleToken(),undefined,"recipeTesterGrant").read("tester-recipes-v1-reserved");
+      console.info("RR_TESTER_GRANT_READY: verified model and quota read; no inference");
+    }
     console.info("RR_OWNER_RELEASE_READY: workspace credential and quota read verified without inference");
   } catch {
     console.error("RR_OWNER_RELEASE_BLOCKED",phase);

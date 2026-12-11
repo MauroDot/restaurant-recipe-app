@@ -8,6 +8,7 @@ import {
   serverTimestamp,
   setDoc,
 } from "firebase/firestore";
+import { sendEmailVerification } from "firebase/auth";
 import { FirebaseError } from "firebase/app";
 import { db } from "@/lib/firebase";
 import { useAuth } from "@/lib/authContext";
@@ -25,6 +26,7 @@ import {
   DISH_TYPE_OPTIONS,
   STYLE_OPTIONS,
   RecipesResponseSchema,
+  TesterRecipesResponseSchema,
   type Cuisine,
   type DishType,
   type Style,
@@ -58,6 +60,9 @@ export default function GenerateRecipeForm() {
   const [generating, setGenerating] = useState(false);
   const [progressChars, setProgressChars] = useState(0);
   const [error, setError] = useState<string | null>(null);
+  const [verificationNeeded, setVerificationNeeded] = useState(false);
+  const [verificationSending, setVerificationSending] = useState(false);
+  const [verificationSent, setVerificationSent] = useState(false);
   const [results, setResults] = useState<RecipeWithCost[] | null>(null);
   const [saveStates, setSaveStates] = useState<Record<number, SaveState>>({});
   const [saveErrors, setSaveErrors] = useState<Record<number, string>>({});
@@ -65,6 +70,7 @@ export default function GenerateRecipeForm() {
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
     setError(null);
+    setVerificationNeeded(false);
     setResults(null);
     setSaveStates({});
     setSaveErrors({});
@@ -116,13 +122,14 @@ export default function GenerateRecipeForm() {
         setGenerating(false);
         return;
       }
-      const idToken = await currentUser.getIdToken();
+      const idToken = await currentUser.getIdToken(verificationNeeded || verificationSent);
 
       const response = await fetch("/api/recipes/generate", {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
           Authorization: `Bearer ${idToken}`,
+          "X-Recipe-Batch-Schema": "sized-v1",
         },
         body: JSON.stringify({
           cuisine,
@@ -147,6 +154,7 @@ export default function GenerateRecipeForm() {
         try {
           const parsed = JSON.parse(text);
           if (typeof parsed?.message === "string") message = parsed.message;
+          if (parsed?.code === "tester-email-verification") setVerificationNeeded(true);
         } catch {
           // ignore — use default message
         }
@@ -192,7 +200,8 @@ export default function GenerateRecipeForm() {
       // Independent re-validation — don't just trust the server-side
       // structured-output constraint.
       const parsedJson = JSON.parse(jsonBuffer);
-      const validated = RecipesResponseSchema.parse(parsedJson);
+      const batch = RecipesResponseSchema.safeParse(parsedJson);
+      const validated = batch.success ? batch.data : TesterRecipesResponseSchema.parse(parsedJson);
 
       const requestedServings = Number(servings);
       const withCost: RecipeWithCost[] = validated.recipes.map((recipe) => {
@@ -395,6 +404,25 @@ export default function GenerateRecipeForm() {
 
       {error && (
         <p className="text-sm text-red-600 dark:text-red-400">{error}</p>
+      )}
+
+      {verificationNeeded && (
+        <div className="flex flex-wrap items-center gap-3" aria-live="polite">
+          <button type="button" disabled={verificationSending || verificationSent || !currentUser}
+            className="rounded border px-3 py-2 text-sm disabled:opacity-50"
+            onClick={async () => {
+              if (!currentUser || verificationSending || verificationSent) return;
+              setVerificationSending(true);
+              try {
+                await sendEmailVerification(currentUser);
+                setVerificationSent(true);
+                setError(null);
+              } catch {
+                setError("Could not send a verification email. Try again in a minute.");
+              } finally { setVerificationSending(false); }
+            }}>Send verification email</button>
+          {verificationSent && <span className="text-sm">Open the link in your email, then select Generate Recipes again.</span>}
+        </div>
       )}
 
       {results && (

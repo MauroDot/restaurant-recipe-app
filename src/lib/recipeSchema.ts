@@ -25,6 +25,8 @@ export const RecipesResponseSchema = z.object({
   recipes: z.array(RecipeSchema).length(3),
 });
 
+export const TesterRecipesResponseSchema = z.object({ recipes: z.array(RecipeSchema).length(2) });
+
 export type RecipeIngredient = z.infer<typeof RecipeIngredientSchema>;
 export type GeneratedRecipe = z.infer<typeof RecipeSchema>;
 export type RecipesResponse = z.infer<typeof RecipesResponseSchema>;
