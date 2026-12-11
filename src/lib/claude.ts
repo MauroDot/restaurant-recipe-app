@@ -2,11 +2,13 @@ import "server-only";
 
 import Anthropic from "@anthropic-ai/sdk";
 import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
-import { RecipesResponseSchema } from "@/lib/recipeSchema";
+import { RecipesResponseSchema, TesterRecipesResponseSchema } from "@/lib/recipeSchema";
 
 const client = new Anthropic({ apiKey: process.env.CLAUDE_API_KEY, maxRetries: 0,
   defaultHeaders: process.env.RECIPE_RELEASE_WORKSPACE_ID ?
     {"anthropic-workspace-id":process.env.RECIPE_RELEASE_WORKSPACE_ID} : undefined });
+
+import { TESTER_MAX_OUTPUT, TESTER_MODEL } from "@/lib/testerGrant";
 
 export type GenerateRecipesInput = {
   availableIngredients: { name: string; unit: string }[];
@@ -33,7 +35,7 @@ export type GenerateRecipesInput = {
  * model — only ingredient name/quantity/unit are generated; costing is
  * computed afterward from our own catalog data (see src/lib/pricing.ts).
  */
-export function generateRecipesStream(input: GenerateRecipesInput, pilotKey?: string) {
+export function generateRecipesStream(input: GenerateRecipesInput, pilotKey?: string, testerCount?: 2 | 3) {
   const ingredientList = input.availableIngredients
     .map((i) => `- ${i.name} (unit: ${i.unit})`)
     .join("\n");
@@ -45,9 +47,9 @@ export function generateRecipesStream(input: GenerateRecipesInput, pilotKey?: st
   const totalTarget = input.targetCost * input.servings;
   const customIngredientsNote =
     input.customIngredientNames && input.customIngredientNames.length > 0
-      ? `\nThe chef has specifically requested these ingredient(s), in addition to the catalog below: ${input.customIngredientNames.join(", ")}. At least one of the 3 recipes should genuinely incorporate at least one of them, as long as it fits the dish concept, cuisine, and budget — don't force an awkward fit, but make a real attempt rather than defaulting to catalog-only ingredients.\n`
+      ? `\nThe chef has specifically requested these ingredient(s), in addition to the catalog below: ${input.customIngredientNames.join(", ")}. At least one of the ${testerCount ?? 3} recipes should genuinely incorporate at least one of them, as long as it fits the dish concept, cuisine, and budget — don't force an awkward fit, but make a real attempt rather than defaulting to catalog-only ingredients.\n`
       : "";
-  const userPrompt = `Generate exactly 3 distinct ${input.dishType} recipes.
+  const userPrompt = `Generate exactly ${testerCount ?? 3} distinct ${input.dishType} recipes.
 Cuisine: ${input.cuisine}
 Style: ${input.style}
 ${customIngredientsNote}
@@ -76,10 +78,10 @@ ${ingredientList}`;
 
   const provider = pilotKey ? new Anthropic({apiKey:pilotKey,maxRetries:0,timeout:60_000}) : client;
   return provider.messages.stream({
-    model: "claude-opus-5",
-    max_tokens: pilotKey ? 4096 : 8192,
+    model: testerCount ? TESTER_MODEL : "claude-opus-5",
+    max_tokens: testerCount ? TESTER_MAX_OUTPUT : pilotKey ? 4096 : 8192,
     thinking: { type: "adaptive" },
-    output_config: { format: zodOutputFormat(RecipesResponseSchema) },
+    output_config: { format: zodOutputFormat(testerCount === 2 ? TesterRecipesResponseSchema : RecipesResponseSchema) },
     system,
     messages: [{ role: "user", content: userPrompt }],
   });
